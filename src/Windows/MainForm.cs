@@ -38,7 +38,7 @@ namespace Sona.Installer
 
         // The choice and account pages' controls (kept between pages).
         RadioButton alongside, replace;
-        NumericUpDown size;
+        TextBox size;
         TextBox fullName, userName, password, password2, hostName;
         CheckBox wifi;
         CheckBox understand;
@@ -77,7 +77,8 @@ namespace Sona.Installer
 
             status.AutoSize = true;
             status.MaximumSize = new Size(820, 0);
-            status.AccessibleName = "Status";
+            // No AccessibleName: a screen reader reads a live region's name when it
+            // changes, and the name of a label is its text.
             status.LiveSetting = AutomationLiveSetting.Assertive;
             status.TabIndex = 2;
             layout.Controls.Add(status, 0, 2);
@@ -114,7 +115,7 @@ namespace Sona.Installer
                 }
                 else cancel?.Cancel();
             };
-            Shown += (s, e) => Start();
+            Shown += (s, e) => { Activate(); Start(); };
         }
 
         void Ui(Action a)
@@ -137,6 +138,7 @@ namespace Sona.Installer
         void NewPage(string title, string text, string nextText = "&Next", Action nextAction = null, Action backAction = null)
         {
             page.Controls.Clear();
+            status.Text = "";
             heading.Text = title;
             Text = "Sona Linux Installer - " + title;
             var info = new TextBox
@@ -185,10 +187,27 @@ namespace Sona.Installer
         void Start()
         {
             var state = State.Load();
+            if (state != null && state.InstallerMade && !InstallerStillThere(state))
+            {
+                // Sona's installer did its work and removed its partition (or
+                // someone else did): nothing is left to restart into or remove.
+                Logging.Write("The installer's partition is gone; the state file is old and was removed.");
+                State.Delete();
+                state = null;
+            }
             if (state != null || Leftover())
                 ShowLeftover(state);
             else
                 ShowWelcome();
+        }
+
+        static bool InstallerStillThere(State s)
+        {
+            try
+            {
+                return Tools.PowerShell($"@(Get-Partition -DiskNumber {s.DiskNumber} -ErrorAction SilentlyContinue | Where-Object {{ [int64]$_.Offset -eq {s.InstallerOffset} -and [int64]$_.Size -eq {s.InstallerSize} }}).Count", 60).Trim() != "0";
+            }
+            catch (Exception) { return true; }
         }
 
         bool Leftover()
@@ -312,11 +331,12 @@ namespace Sona.Installer
             page.Controls.Add(alongside);
             page.Controls.Add(replace);
             var sizeLabel = AddLabel($"S&pace for Sona, in GB ({DiskPlan.MinSonaGB} to {Math.Max(DiskPlan.MinSonaGB, session.MaxSonaGB)}):");
-            size = new NumericUpDown
+            // A plain text box, not a spin box: every screen reader reads and edits it the same way.
+            size = new TextBox
             {
-                Minimum = DiskPlan.MinSonaGB, Maximum = Math.Max(DiskPlan.MinSonaGB, session.MaxSonaGB),
-                Value = Math.Max(DiskPlan.MinSonaGB, Math.Min(session.Choices.SonaGB, Math.Max(DiskPlan.MinSonaGB, session.MaxSonaGB))),
-                Width = 120, AccessibleName = "Space for Sona, in gigabytes", Enabled = alongside.Checked,
+                Text = Math.Max(DiskPlan.MinSonaGB, Math.Min(session.Choices.SonaGB, Math.Max(DiskPlan.MinSonaGB, session.MaxSonaGB))).ToString(),
+                Width = 120, AccessibleName = $"Space for Sona, in gigabytes, {DiskPlan.MinSonaGB} to {Math.Max(DiskPlan.MinSonaGB, session.MaxSonaGB)}",
+                Enabled = alongside.Checked,
             };
             page.Controls.Add(size);
             var usbLabel = AddLabel("USB &drive for a copy of your files:");
@@ -358,7 +378,16 @@ namespace Sona.Installer
         void ChoiceDone()
         {
             session.Choices.Mode = alongside.Checked ? InstallMode.Alongside : InstallMode.Replace;
-            session.Choices.SonaGB = (int)size.Value;
+            if (alongside.Checked)
+            {
+                if (!int.TryParse(size.Text.Trim(), out int gb) || gb < DiskPlan.MinSonaGB || gb > session.MaxSonaGB)
+                {
+                    Announce($"Type a number of gigabytes from {DiskPlan.MinSonaGB} to {session.MaxSonaGB}.");
+                    size.Select();
+                    return;
+                }
+                session.Choices.SonaGB = gb;
+            }
             if (session.Choices.Mode == InstallMode.Alongside)
             {
                 var plan = DiskPlan.Make(InstallMode.Alongside, session.Pc.C, session.Pc.CSizeMin, session.Pc.Partitions, session.Pc.DiskSize, (long)session.Choices.SonaGB * DiskPlan.GB);

@@ -135,7 +135,8 @@ namespace Sona.Installer
         /// The answers file for testing: {"mode": "alongside" or "replace", "sona_gb": 45,
         /// "username", "password", "full_name", "hostname", "iso" (a local image) or
         /// "source_url" with "sha256", "carry_wifi": false, "allow": ["secureboot", ...]
-        /// (checks to let through), "restart": true}.
+        /// (checks to let through), "restart": true, "test_fail_at": 95 (fail on purpose
+        /// on reaching that step, to test that everything is put back)}.
         /// </summary>
         public static int Install(Session s, string file)
         {
@@ -177,7 +178,8 @@ namespace Sona.Installer
             foreach (var line in s.Summary()) Logging.Write("summary: " + line);
             var answers = s.MakeAnswers();
             answers.CancelSeconds = (int)Json.Long(o, "cancel_seconds", 30);
-            var engine = new Engine { Log = Logging.Write, Say = s.Say, Progress = s.Progress };
+            var engine = new Engine { Log = Logging.Write, Say = s.Say, Progress = s.Progress,
+                                      FailAtPercent = (int)Json.Long(o, "test_fail_at", -1) };
             var state = engine.Install(s.Pc, c, answers, CancellationToken.None);
             Logging.Write("READY");
             if (Json.Bool(o, "restart", true)) engine.RestartIntoInstaller(state);

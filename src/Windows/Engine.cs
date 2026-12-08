@@ -72,6 +72,8 @@ namespace Sona.Installer
 
         public State Install(Computer pc, Choices c, Answers answers, CancellationToken cancel)
         {
+            if (pc.Leftover != null)
+                throw new InvalidOperationException("Sona's installer partition from an earlier run is still on this disk. Restart into it, or remove it first.");
             var plan = DiskPlan.Make(c.Mode, pc.C, Math.Max(0, pc.CSizeMin), pc.Partitions, pc.DiskSize, c.SonaGB * DiskPlan.GB);
             if (plan.Problem != null) throw new InvalidOperationException(plan.Problem);
             var image = CheckImage(c.IsoPath);
@@ -185,8 +187,12 @@ if (-not $p.DriveLetter -or [int][char]$p.DriveLetter -eq 0) {{
             }
         }
 
+        /// <summary>For testing only (the answers file's "test_fail_at"): fail on reaching this step, to test putting things back.</summary>
+        public int FailAtPercent = -1;
+
         void Step(int percent, string text)
         {
+            if (percent == FailAtPercent) throw new InvalidOperationException($"Failing at step {percent} on purpose, for a test.");
             Progress(percent);
             Say(text);
             Log(text);
