@@ -45,7 +45,8 @@ class Window(Gtk.Window):
         super().__init__(title="Sona is being installed from Windows")
         self.set_default_size(700, 450)
         self.set_position(Gtk.WindowPosition.CENTER)
-        self.connect("delete-event", lambda *a: True)   # it can't be closed by mistake
+        # It can't be closed by mistake, only once nothing more will happen.
+        self.connect("delete-event", lambda *a: not (self.state or "").startswith(("stayed", "failed")))
         self.connect("key-press-event", self.on_key)
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -137,6 +138,11 @@ class Window(Gtk.Window):
                 self.main.show()
                 self.other.show()
                 self.main.grab_focus()
+            elif word == "stayed":
+                self.status.set_text("Nothing more will happen here. This window can be closed with Alt+F4.")
+                self.main.hide()
+                self.other.hide()
+                self.text.grab_focus()
             elif word == "failed":
                 self.status.set_text("The installation stopped. The text says why.")
                 self.main.hide()

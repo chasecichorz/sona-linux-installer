@@ -153,6 +153,12 @@ check("Wi-Fi from Windows becomes a NetworkManager connection", "ssid=Home" in w
 w = sfw.wifi_connection({"ssid": "Cafe", "password": ""})
 check("an open Wi-Fi network has no password section", "wifi-security" not in w)
 
+for net in (True, False):
+    cmd = sfw.install_command("/mnt", net)
+    pairs = [cmd[i + 1:i + 3] for i, w in enumerate(cmd) if w == "--option"]
+    check(f"nixos-install's options are whole pairs (online={net})",
+          all(len(p) == 2 and not p[0].startswith("-") and not p[1].startswith("--") for p in pairs)
+          and cmd[-2:] == ["--flake", "/mnt/etc/nixos#sona"] and (["substituters", ""] in pairs) != net, repr(cmd))
 check("started from Windows is noticed", sfw.from_windows("init=/x sona.wininst=1 quiet"))
 check("an ordinary start is not", not sfw.from_windows("init=/x quiet"))
 

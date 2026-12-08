@@ -701,17 +701,21 @@ def used_bytes(path):
         return 0
 
 
+def install_command(mnt, is_online):
+    cmd = ["nixos-install", "--no-root-passwd", "--root", mnt,
+           "--option", "build-dir", "/nix/var/nix/builds",
+           "--option", "connect-timeout", "5"]
+    if not is_online:
+        # Everything is on this partition. Without this Nix would ask the
+        # internet about each part first, and wait for each answer.
+        cmd += ["--option", "substituters", ""]
+    return cmd + ["--flake", mnt + "/etc/nixos#sona"]
+
+
 def install(mnt):
     say("Installing Sona. This takes from ten minutes to half an hour. How far it is will "
         "be said as it goes.")
-    cmd = ["nixos-install", "--no-root-passwd", "--root", mnt,
-           "--option", "build-dir", "/nix/var/nix/builds",
-           "--option", "connect-timeout", "5",
-           "--flake", mnt + "/etc/nixos#sona"]
-    if not online():
-        # Everything is on this partition. Without this Nix would ask the
-        # internet about each part first, and wait for each answer.
-        cmd[5:5] = ["--option", "substituters", ""]
+    cmd = install_command(mnt, online())
     total = closure_bytes()
     base = used_bytes(mnt)
     told = 0
@@ -796,6 +800,7 @@ def stop_unchanged(why):
     if wait_or_stay(30):
         run(["systemctl", "reboot"], check=False)
     else:
+        set_state("stayed")
         say("Staying here. Windows starts again at the next restart.")
     sys.exit(1)
 
@@ -1057,6 +1062,7 @@ def main():
     if wait_or_stay(15):
         run(["systemctl", "reboot"], check=False)
     else:
+        set_state("stayed")
         say("Staying here. Restart the computer to start Sona.")
     return 0
 
