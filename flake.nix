@@ -51,7 +51,8 @@
       };
 
       # nix flake check: the tests of the parts that need no Windows.
-      checks.${system}.tests = pkgs.stdenvNoCC.mkDerivation {
+      checks.${system} = {
+      tests = pkgs.stdenvNoCC.mkDerivation {
         name = "sona-linux-installer-tests";
         src = self;
         nativeBuildInputs = [ dotnet pkgs.mkpasswd pkgs.python3 ];
@@ -66,13 +67,14 @@
 
       # The Sona side's own checks: the answers, the disk plans and the
       # configuration.nix it writes (nixos/test_fromwindows.py).
-      checks.${system}.sona-side = pkgs.runCommand "sona-from-windows-tests" {
+      sona-side = pkgs.runCommand "sona-from-windows-tests" {
         nativeBuildInputs = [ pkgs.python3 pkgs.nix ];
       } ''
         set -o pipefail
         cp -r ${./nixos} nixos
         python3 -I nixos/test_fromwindows.py nixos 2>&1 | tee $out
       '';
+      };
 
       devShells.${system}.default = pkgs.mkShell {
         packages = [ dotnet pkgs.mkpasswd pkgs.python3 pkgs.xorriso ];
