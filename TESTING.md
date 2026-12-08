@@ -1,12 +1,60 @@
 # How the Sona Linux Installer was tested
 
-December 7 and 8, 2026, on a Linux computer, in hidden QEMU virtual machines
-(no window, no sound out: speech was recorded and read back as text with
-whisper). Nothing ran on a real Windows computer, and nothing touched a
-real disk. The test tools are kept outside this repository, in the Sona
-maintainer's notes (`windows-installer-test`).
+All on a Linux computer, in hidden QEMU virtual machines (no window, no
+sound out: speech was recorded and read back as text with whisper).
+Nothing ran on a real Windows computer, and nothing touched a real disk.
+The test tools are kept outside this repository, in the Sona maintainer's
+notes (`windows-installer-test`, with `PROGRESS-big-disc.txt`).
 
-## 1. Built and checked on Linux
+## December 8, 2026: the big install disc
+
+The program now installs from Sona's big install disc (about 8 GB) instead
+of the network installer, which Sona no longer makes. Sona's side moved
+into this repository (`nixos/`).
+
+### Checked on Linux
+
+- `nix build`: the exe builds, no compiler warnings.
+- `tests/` (dotnet): 55 tests pass, the last 8 against a real big disc
+  built with this module (8.3 GB, its store 7.7 GB):
+  - the ISO reader finds the store, which is bigger than 4 GiB and stored
+    on the disc in more than one piece (ISO 9660 multi-extent), and reads
+    the kernel, initrd and boot loader byte for byte as `xorriso` does;
+  - `DiscImage.CopyTo` writes the store as 4 parts (2, 2, 2 and 1.6 GiB),
+    each below FAT32's limit and a whole number of 4 KiB blocks, and the
+    parts joined are the disc's store byte for byte (with zeros at the
+    end);
+  - the newest big disc is found in SourceForge's file list (not Sona
+    Kids, not a network installer, not a `.sha256`); paralleledition.xyz is
+    the one mirror;
+  - SONAWIN's size: 9 GiB for this disc, more for a bigger one; the plan
+    keeps 8 GB on drive C for the download; Sona's own 1 GiB boot
+    partition is never taken for a leftover SONAWIN;
+  - the answers are read and accepted by `nixos/sona_fromwindows.py`.
+- `nixos/test_fromwindows.py`: 35 checks: the answers (refused when
+  damaged or odd), the disk plans on made-up partition tables, the
+  `configuration.nix` written for the new computer parses as Nix (and still
+  does once the first-start lines have taken themselves out), the
+  first-start script parses as shell, the `nixos-install` command line.
+- In Sona (branch windows-installer-big-disc, with this branch as its
+  input): the programs, hardware and installer checks pass; the installed
+  system and the disc evaluate; the disc builds.
+
+### A real Windows 11, in a virtual machine
+
+The same Windows 11 Enterprise evaluation as before, in QEMU with OVMF
+(Secure Boot off), an NVMe disk of 128 GB, 8 GB of memory. The program ran
+unattended (`--answers FILE --yes`), downloading the big disc from a web
+server on the host. Each run used a fresh copy of the Windows disk.
+
+RESULTS
+
+## December 7, 2026: the network installer version (history)
+
+What follows was tested with the network installer, which is gone. The
+Windows side is mostly the same; the Sona side was rewritten since.
+
+### 1. Built and checked on Linux
 
 - `nix build`: the exe builds offline with the .NET 8 SDK and Microsoft's
   .NET Framework 4.8 reference assemblies: about 155 KB, no compiler
@@ -29,7 +77,7 @@ maintainer's notes (`windows-installer-test`).
     largest size offered fits), and the Windows-to-Linux names (time
     zones, keyboards, languages, user and computer names).
 
-## 2. Sona's side alone, on a made-up Windows disk
+### 2. Sona's side alone, on a made-up Windows disk
 
 A 100 GB disk image laid out as this program leaves it (EFI 100 MB with a
 stand-in Windows Boot Manager, MSR, "C:" and Recovery filled with byte
@@ -54,7 +102,7 @@ OVMF (UEFI) on an NVMe disk.
 Found and fixed on the way: the step that keeps Wi-Fi networks read a
 folder only root can read, and stopped the first install at the very end.
 
-## 3. A real Windows 11, in a virtual machine
+### 3. A real Windows 11, in a virtual machine
 
 Windows 11 Enterprise evaluation (build 26100.1742, Microsoft's own ISO),
 installed unattended into QEMU with OVMF (Secure Boot off, no TPM), a 128 GB
@@ -108,7 +156,7 @@ downloading Sona's installer image (1.7 GB) from a web server on the host.
   plain text box. Run again after Sona was installed, the program saw that
   its partition was gone and started at Welcome.
 
-## Not tested
+### Not tested (then)
 
 - No real computer, no real Windows installation other than the evaluation
   in QEMU, no other firmware than OVMF. Real firmwares differ: some ignore
@@ -116,7 +164,7 @@ downloading Sona's installer image (1.7 GB) from a web server on the host.
 - **No screen reader was run.** The window was only examined through UI
   Automation. NVDA, Narrator and JAWS have not read it. The program's own
   voice (SAPI) was not heard: the test machine had no voice output.
-- The download from SourceForge, 95alive.net and paralleledition.xyz: only
+- The download from SourceForge and the mirrors: only
   the parsing and a local server were tested. The current published image
   can't be used: it has no `sona-wininst` folder (see below).
 - BitLocker (the test machine had no TPM), Secure Boot on (only the check's

@@ -660,6 +660,35 @@ def wifi_connection(wifi):
     return "\n".join(lines)
 
 
+def store_path(nar_hash):
+    """Where a locked input's source is in the store (all are named "source")."""
+    return out(["nix-store", "--print-fixed-path", "--recursive", "sha256", nar_hash, "source"]).strip()
+
+
+def offline_lock(text, where=store_path, exists=os.path.exists):
+    """The new computer's flake.lock, with every input that is on this disc
+    locked to its copy here ("path"), keeping where it comes from
+    ("original"). Nix 2.35 does not use a copy already in the store for an
+    input locked to GitHub: it downloads it again, so with no internet the
+    install stopped (seen in a test). Locked this way it needs nothing from
+    the internet, and the first "Update everything" locks each input to
+    GitHub again, as the copy of Sona itself already was (installer.nix)."""
+    lock = json.loads(text)
+    for name, node in lock.get("nodes", {}).items():
+        locked = node.get("locked")
+        if not locked or locked.get("type") == "path" or not locked.get("narHash"):
+            continue
+        path = where(locked["narHash"])
+        if not path or not exists(path):
+            continue
+        new = {"type": "path", "path": path, "narHash": locked["narHash"]}
+        for key in ("lastModified", "rev", "revCount"):
+            if key in locked:
+                new[key] = locked[key]
+        node["locked"] = new
+    return json.dumps(lock, indent=2) + "\n"
+
+
 def write_config(a, mnt, boot):
     nixdir = os.path.join(mnt, "etc/nixos")
     run(["nixos-generate-config", "--root", mnt])
@@ -668,7 +697,7 @@ def write_config(a, mnt, boot):
     write_file(os.path.join(nixdir, "flake.nix"), flake.replace("@@username@@", a["username"]))
     lock = os.path.join(opts.install_files, "flake.lock")
     if os.path.exists(lock):
-        write_file(os.path.join(nixdir, "flake.lock"), open(lock).read())
+        write_file(os.path.join(nixdir, "flake.lock"), offline_lock(open(lock).read()))
     extra = hardware_json()
     if extra:
         write_file(os.path.join(nixdir, "sona-hardware.json"), extra + "\n")
@@ -706,9 +735,10 @@ def install_command(mnt, is_online):
            "--option", "build-dir", "/nix/var/nix/builds",
            "--option", "connect-timeout", "5"]
     if not is_online:
-        # Everything is on this partition. Without this Nix would ask the
-        # internet about each part first, and wait for each answer.
-        cmd += ["--option", "substituters", ""]
+        # Everything is on this partition: only this system's own store
+        # (which nixos-install calls "auto") is asked for the parts.
+        # Otherwise Nix would ask the internet about each part first.
+        cmd += ["--option", "substituters", "auto?trusted=1"]
     return cmd + ["--flake", mnt + "/etc/nixos#sona"]
 
 

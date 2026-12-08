@@ -158,7 +158,24 @@ for net in (True, False):
     pairs = [cmd[i + 1:i + 3] for i, w in enumerate(cmd) if w == "--option"]
     check(f"nixos-install's options are whole pairs (online={net})",
           all(len(p) == 2 and not p[0].startswith("-") and not p[1].startswith("--") for p in pairs)
-          and cmd[-2:] == ["--flake", "/mnt/etc/nixos#sona"] and (["substituters", ""] in pairs) != net, repr(cmd))
+          and cmd[-2:] == ["--flake", "/mnt/etc/nixos#sona"] and (["substituters", "auto?trusted=1"] in pairs) != net, repr(cmd))
+LOCK = {"version": 7, "root": "root", "nodes": {
+    "root": {"inputs": {"sona": "sona"}},
+    "sona": {"locked": {"type": "path", "path": "/nix/store/aaa-source", "narHash": "sha256-A"},
+             "original": {"type": "github", "owner": "chasecichorz", "repo": "Sona"}, "inputs": {"nixpkgs": "nixpkgs"}},
+    "nixpkgs": {"locked": {"type": "github", "owner": "NixOS", "repo": "nixpkgs", "rev": "dd3c", "lastModified": 5,
+                           "narHash": "sha256-N"}, "original": {"type": "github", "owner": "NixOS", "repo": "nixpkgs"}},
+    "gone": {"locked": {"type": "github", "owner": "x", "repo": "y", "rev": "1", "narHash": "sha256-G"},
+             "original": {"type": "github", "owner": "x", "repo": "y"}},
+}}
+new = json.loads(sfw.offline_lock(json.dumps(LOCK), where=lambda h: "/nix/store/" + h[7:] + "-source",
+                                  exists=lambda p: "N-" in p))
+check("an input on the disc is locked to its copy there",
+      new["nodes"]["nixpkgs"]["locked"] == {"type": "path", "path": "/nix/store/N-source", "narHash": "sha256-N",
+                                            "lastModified": 5, "rev": "dd3c"}, repr(new["nodes"]["nixpkgs"]))
+check("and still says it comes from GitHub", new["nodes"]["nixpkgs"]["original"]["type"] == "github")
+check("an input not on the disc is left as it was", new["nodes"]["gone"] == LOCK["nodes"]["gone"])
+check("Sona itself, already a copy, is left as it was", new["nodes"]["sona"] == LOCK["nodes"]["sona"])
 check("started from Windows is noticed", sfw.from_windows("init=/x sona.wininst=1 quiet"))
 check("an ordinary start is not", not sfw.from_windows("init=/x quiet"))
 
