@@ -211,8 +211,10 @@ def wait_for_listener(seconds=240):
     while time.monotonic() < end:
         uid = live_uid()
         if os.path.exists(READY) and uid is not None and os.path.exists(f"/run/user/{uid}/bus"):
-            # A moment for the screen reader to finish its own first words.
-            time.sleep(4)
+            # A moment for the login sound and the screen reader's own
+            # first words: in a test, sentences said sooner were lost
+            # under them.
+            time.sleep(12)
             return True
         time.sleep(1)
     return False
