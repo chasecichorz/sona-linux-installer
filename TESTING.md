@@ -83,10 +83,16 @@ downloading Sona's installer image (1.7 GB) from a web server on the host.
   the installer erased everything else, installed Sona and grew it to the
   end of the disk: a 1 GB EFI partition and 119 GB of Sona, nothing else.
   Sona started and talked. The temporary startup entries were gone.
-  Found: the installer asked "Look for the internet again?" because the
-  wired network had not got its address yet; it now waits up to 30
-  seconds for a cable network first. Found: Windows' old startup entry was
-  left pointing at the erased EFI partition; it is now removed.
+  Found in the first run: the installer asked "Look for the internet
+  again?" because the wired network had not got its address yet (it went
+  on after Enter); it now waits up to 30 seconds for a cable network
+  first. And Windows' old startup entry was left pointing at the erased
+  EFI partition. A second replace run, with both fixed, asked nothing,
+  left no Windows startup entry, and the answers file (with the password
+  hash) could no longer be found anywhere in the 10 GB around where SONAWIN
+  had been, while other installer files could: it is overwritten before
+  the partition is removed. Whether the network wait or luck avoided the
+  question the second time can't be told from one run.
 - **Putting things back**: an install made to fail on purpose at its last
   step put back the startup entry, the boot loader folder, the partition,
   C:'s size (127611699200 bytes, exactly as before) and Fast Startup. A
