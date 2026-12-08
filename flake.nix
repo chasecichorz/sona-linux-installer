@@ -24,6 +24,14 @@
       '';
     in
     {
+      # Sona's side: the NixOS module Sona's live disc imports (iso.nix in
+      # github:chasecichorz/Sona), so that the disc can be started from
+      # Windows and install Sona by itself. nixos/sona-from-windows.nix
+      # says how. Sona takes it as a flake input, with
+      # inputs.nixpkgs.follows = "nixpkgs", so no second NixOS comes along.
+      nixosModules.sona-from-windows = ./nixos/sona-from-windows.nix;
+      nixosModules.default = self.nixosModules.sona-from-windows;
+
       # nix build: result/SonaLinuxInstaller.exe
       packages.${system}.default = pkgs.stdenvNoCC.mkDerivation {
         pname = "sona-linux-installer";
@@ -55,6 +63,16 @@
         '';
         installPhase = "cp $TMPDIR/out.txt $out";
       };
+
+      # The Sona side's own checks: the answers, the disk plans and the
+      # configuration.nix it writes (nixos/test_fromwindows.py).
+      checks.${system}.sona-side = pkgs.runCommand "sona-from-windows-tests" {
+        nativeBuildInputs = [ pkgs.python3 pkgs.nix ];
+      } ''
+        set -o pipefail
+        cp -r ${./nixos} nixos
+        python3 -I nixos/test_fromwindows.py nixos 2>&1 | tee $out
+      '';
 
       devShells.${system}.default = pkgs.mkShell {
         packages = [ dotnet pkgs.mkpasswd pkgs.python3 pkgs.xorriso ];
