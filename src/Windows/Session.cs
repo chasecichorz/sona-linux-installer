@@ -149,8 +149,8 @@ namespace Sona.Installer
             lines.Add($"Your Sona account: user name {c.UserName}" + (string.IsNullOrEmpty(c.FullName) ? "" : $" ({c.FullName})") +
                 ", with the password you typed. The computer will be called " + c.HostName + ".");
             if (!string.IsNullOrEmpty(tz)) lines.Add($"Time zone, taken from Windows: {tz.Replace('_', ' ')}.");
-            if (c.CarryWifi) lines.Add($"Sona will connect to the Wi-Fi network {c.WifiSsid} by itself when it starts.");
-            lines.Add("Sona's install disc starts with its desktop and the Linda screen reader talking. It says what it will do, gives you 30 seconds to press Escape and stop before it changes anything, then installs Sona from its own partition, with no internet needed. That takes from ten minutes to half an hour.");
+            if (c.CarryWifi) lines.Add($"Sona's install disc, and Sona afterwards, will connect to the Wi-Fi network {c.WifiSsid} by themselves.");
+            lines.Add("Sona's install disc starts with its desktop and the Linda screen reader talking. It says what it will do, connects to the internet (a cable, or the Wi-Fi network carried over), gives you 30 seconds to press Escape and stop before it changes anything, then installs Sona from its own partition; only a few small pieces come from the internet. That takes from ten minutes to half an hour.");
             lines.Add("If anything goes wrong before the restart, everything is put back as it was.");
             return lines;
         }

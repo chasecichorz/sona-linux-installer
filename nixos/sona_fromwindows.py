@@ -25,7 +25,12 @@
 #        that if the install fails the computer starts this again rather
 #        than nothing at all.
 #   4. nixos-install from the disc's own store, as Calamares does on the
-#      same disc: no internet needed.
+#      same disc. Nearly everything comes from SONAWIN; a few small pieces
+#      still come from the internet (Linda's build fetches its eSpeak
+#      source while Nix works out the system, and Nix 2.35 does not take it
+#      from the store), so the network is set up first: a cable, or the
+#      Wi-Fi network carried over from Windows. Without the internet it
+#      stops before anything is changed.
 #   5. Tidying up: the Wi-Fi network from Windows is set up for Sona, the
 #      temporary startup entry and boot loader go, and the answers (which
 #      may hold a Wi-Fi password) are overwritten. SONAWIN itself is still
@@ -331,7 +336,8 @@ def describe(a, size_text=""):
                  "chose in Windows.")
     if a.get("timezone"):
         lines.append(f"Time zone: {a['timezone'].replace('_', ' ')}.")
-    lines.append("Sona is installed from this partition. No internet is needed.")
+    lines.append("Sona is installed from this partition. Only a few small pieces come from "
+                 "the internet, so the computer must be online.")
     return lines
 
 
@@ -715,6 +721,51 @@ def online():
         return False
 
 
+def has_device(kind):
+    return kind in out(["nmcli", "-t", "-f", "TYPE", "device"]).split()
+
+
+def wait_online(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if online():
+            return True
+        time.sleep(2)
+    return online()
+
+
+def connect(a):
+    """Onto the internet: a cable, or the Wi-Fi network carried over from
+    Windows. True when the internet can be reached."""
+    if online():
+        return True
+    say("Waiting for the network.")
+    # Started straight from Windows, a cable's address may still be on its way.
+    if wait_online(30 if has_device("ethernet") else 4):
+        return True
+    wifi = a.get("wifi")
+    if wifi and has_device("wifi"):
+        ssid = wifi["ssid"]
+        say(f"Connecting to the Wi-Fi network {ssid}, which Windows was using.")
+        for attempt in range(3):
+            run(["nmcli", "radio", "wifi", "on"], check=False)
+            run(["nmcli", "device", "wifi", "rescan"], check=False)
+            time.sleep(4)
+            cmd = ["nmcli", "device", "wifi", "connect", ssid]
+            if wifi.get("password"):
+                cmd += ["password", wifi["password"]]
+            # (Not through run(): the password must not go into the log.)
+            r = subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if r.returncode == 0 and wait_online(20):
+                say("Connected.")
+                return True
+            run(["nmcli", "connection", "delete", "id", ssid], check=False)
+        say(f"Sona could not connect to {ssid}.")
+    say("This computer is not on the internet. Plug in a network cable now; Sona waits "
+        "two minutes for it.")
+    return wait_online(120)
+
+
 def closure_bytes():
     try:
         return int(out(["nix", "path-info", "-S", "/run/current-system"]).split()[-1])
@@ -1062,6 +1113,9 @@ def main():
         size_text = f"{(int(r['end_bytes']) - int(r['start_bytes'])) // 1000 ** 3} gigabyte"
     for line in describe(a, size_text):
         say(line)
+    if not connect(a):
+        stop_unchanged("Sona can't be installed without the internet.")
+    say("The internet is reachable.")
     if not countdown(a["cancel_seconds"] if heard else max(60, a["cancel_seconds"])):
         stop_unchanged("Stopped, as you asked.")
 

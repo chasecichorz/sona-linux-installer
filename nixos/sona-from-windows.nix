@@ -30,7 +30,8 @@
 #      plenty, where copying the store into memory would need 12 or more.
 #   2. Calamares does not open by itself. sona-from-windows (a system
 #      service, sona_fromwindows.py) installs Sona with the answers from
-#      Windows instead, from the disc's own store, with no internet, and
+#      Windows instead, from the disc's own store (a few small pieces
+#      still come from the internet, see sona_fromwindows.py), and
 #      says what it does. A small window (sona_fromwindows_window.py) shows
 #      the same sentences and takes Escape to stop.
 #   3. "sona.wininst=1" on the kernel's command line, for anything that

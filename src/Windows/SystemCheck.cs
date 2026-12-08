@@ -266,7 +266,7 @@ $s = Invoke-CimMethod -InputObject $v -MethodName GetConversionStatus
 
             Add("internet", pc.Online ? CheckState.Good : CheckState.Blocker, pc.Online
                 ? "The internet is reachable."
-                : "The internet can't be reached. Sona's install disc (about 7.5 GB) is downloaded first, so connect, then check again. Installing it afterwards needs no internet.");
+                : "The internet can't be reached. Sona's install disc (about 8 GB) is downloaded first, and installing it needs the internet too for a few small pieces, so connect, then check again.");
             if (pc.CFreeBytes >= 0 && !pc.ImageDownloaded)
                 Add("download", pc.CFreeBytes >= DiskPlan.ImageReserve + DiskPlan.GB ? CheckState.Good : CheckState.Blocker,
                     pc.CFreeBytes >= DiskPlan.ImageReserve + DiskPlan.GB

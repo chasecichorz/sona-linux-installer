@@ -43,8 +43,7 @@ It is made for blind people first:
      (`powercfg /hibernate off`), because a half-shut-down Windows drive can
      be damaged.
    - On a laptop, the charger must be plugged in.
-   - Memory (4 GB at least; 8 GB is better) and the internet (for the
-     download only).
+   - Memory (4 GB at least; 8 GB is better) and the internet.
 2. **Choice**: *Next to Windows* (choose the size) or *Replace Windows*.
    Replacing asks twice, naming the exact disk, and offers to copy
    Documents, Desktop, Music, Pictures, Videos and Downloads to a USB drive
@@ -152,8 +151,16 @@ Then the disc:
   SONAWIN is never touched: Sona's partition ends where SONAWIN starts.
 - It installs Sona with `nixos-install` from the disc's own store, the way
   the Calamares installer on the same disc does: the new computer's
-  `flake.nix` and `flake.lock` point at the copy of Sona on the disc, and
-  every part Sona is made of is on it. No internet is needed.
+  `flake.nix` and `flake.lock` point at the copies of Sona and its inputs
+  on the disc (every input is locked as a `path:` to its copy, keeping
+  GitHub as where it comes from, because Nix 2.35 would download an input
+  locked to GitHub again even with its copy in the store). Nearly every
+  part Sona is made of is on the disc, but **the internet is still
+  needed**: Linda's build fetches its eSpeak source with `builtins.fetchTree`
+  while Nix works out the system, and that can't come from the disc. So the
+  disc connects first (a cable, or the Wi-Fi network carried over from
+  Windows) and stops, with nothing changed, if the internet can't be
+  reached.
 - Afterwards, in both modes: the Wi-Fi network carried over from Windows
   is set up for Sona, the boot loader copy and the temporary startup entry
   go, SONAWIN stops being a boot partition, and the answers are
