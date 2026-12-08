@@ -30,13 +30,14 @@ namespace Sona.Installer
     }
 
     /// <summary>
-    /// Finds and downloads Sona's network installer image, checks its
-    /// SHA-256, and carries on where it left off after an interruption.
+    /// Finds and downloads Sona's install disc (the big live disc,
+    /// sona-VERSION-x86_64-linux.iso, about 7.5 GB), checks its SHA-256, and
+    /// carries on where it left off after an interruption.
     ///
-    /// The checksum comes from SourceForge, over HTTPS. If SourceForge can't
-    /// be reached, from 95alive.net, also over HTTPS. paralleledition.xyz is
-    /// plain HTTP, so it is used only to download from, never for the
-    /// checksum: a download that doesn't match the checksum is never used.
+    /// The checksum comes from SourceForge, over HTTPS, and only from there.
+    /// paralleledition.xyz is plain HTTP, so it is used only to download
+    /// from, never for the checksum: a download that doesn't match the
+    /// checksum is never used.
     /// </summary>
     public sealed class Downloader
     {
@@ -44,8 +45,7 @@ namespace Sona.Installer
         public const string SourceForgeFiles = "https://sourceforge.net/projects/sona-linux/files/";
         public static readonly Source[] Mirrors =
         {
-            new Source { Name = "95alive.net", Url = "https://95alive.net/sona-netinst.iso" },
-            new Source { Name = "paralleledition.xyz", Url = "http://paralleledition.xyz/sona-netinst.iso" },
+            new Source { Name = "paralleledition.xyz", Url = "http://paralleledition.xyz/sona.iso" },
         };
 
         readonly HttpClient http;
@@ -83,14 +83,18 @@ namespace Sona.Installer
             return m.Success ? m.Groups[1].Value.ToLowerInvariant() : null;
         }
 
-        /// <summary>The newest network installer image in SourceForge's file list (RSS), or null.</summary>
-        public static string NewestNetinst(string rss)
+        /// <summary>
+        /// The newest install disc in SourceForge's file list (RSS), or null:
+        /// sona-VERSION-x86_64-linux.iso, where VERSION starts with a digit
+        /// (so not Sona Kids' sona-kids-..., nor a .sha256 beside it).
+        /// </summary>
+        public static string NewestImage(string rss)
         {
             string best = null;
             DateTime bestDate = DateTime.MinValue;
             foreach (Match item in Regex.Matches(rss ?? "", "<item>(.*?)</item>", RegexOptions.Singleline))
             {
-                var link = Regex.Match(item.Groups[1].Value, "<link>[^<]*/files/(sona-netinst-[^/<]+\\.iso)/download</link>");
+                var link = Regex.Match(item.Groups[1].Value, "<link>[^<]*/files/(sona-[0-9][^/<]*-x86_64-linux\\.iso)/download</link>");
                 if (!link.Success) continue;
                 var date = Regex.Match(item.Groups[1].Value, "<pubDate>([^<]+)</pubDate>");
                 DateTime when = DateTime.MinValue;
@@ -108,7 +112,7 @@ namespace Sona.Installer
             var release = new Release();
             try
             {
-                string name = NewestNetinst(await GetText(SourceForgeRss).ConfigureAwait(false));
+                string name = NewestImage(await GetText(SourceForgeRss).ConfigureAwait(false));
                 if (name != null)
                 {
                     string sum = ParseSum(await GetText(SourceForgeFiles + name + ".sha256/download").ConfigureAwait(false));
@@ -126,24 +130,7 @@ namespace Sona.Installer
                 Log("SourceForge could not be reached: " + e.Message);
             }
             if (release.Sha256 == null)
-            {
-                try
-                {
-                    string sum = ParseSum(await GetText(Mirrors[0].Url + ".sha256").ConfigureAwait(false));
-                    if (sum != null)
-                    {
-                        release.Sha256 = sum;
-                        release.SumFrom = Mirrors[0].Name;
-                        release.FileName = "sona-netinst.iso";
-                    }
-                }
-                catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is OperationCanceledException)
-                {
-                    Log("95alive.net could not be reached: " + e.Message);
-                }
-            }
-            if (release.Sha256 == null)
-                throw new InvalidOperationException("The fingerprint (SHA-256) of Sona's installer could not be found, " +
+                throw new InvalidOperationException("The fingerprint (SHA-256) of Sona's install disc could not be found at SourceForge, " +
                     "so nothing was downloaded. Check that this computer is on the internet, and try again.");
             release.Sources.AddRange(Mirrors);
             return release;
@@ -188,7 +175,7 @@ namespace Sona.Installer
                     }
                 }
             }
-            throw new InvalidOperationException("Sona's installer could not be downloaded from any of its places. " +
+            throw new InvalidOperationException("Sona's install disc could not be downloaded from any of its places. " +
                 (last != null ? "The last problem was: " + last.Message : ""));
         }
 

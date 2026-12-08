@@ -8,8 +8,11 @@ namespace Sona.Installer
     /// <summary>
     /// Reads files out of an ISO 9660 image (a CD or DVD image), by their
     /// long names: Joliet's when the image has them, otherwise Rock Ridge's,
-    /// otherwise the plain ISO names. Enough for Sona's network installer
-    /// image, which xorriso makes. Mounting the image in Windows would do
+    /// otherwise the plain ISO names. Enough for Sona's install disc, which
+    /// xorriso makes. A file of 4 GB or more (the disc's store, about 7 GB)
+    /// is written as several pieces ("extents") one after another in the
+    /// directory, each but the last marked "multi-extent"; they are read as
+    /// one file. Mounting the image in Windows would do
     /// too, but this needs nothing from Windows and is tested on Linux.
     /// </summary>
     public sealed class IsoReader : IDisposable
@@ -20,6 +23,10 @@ namespace Sona.Installer
             public long Lba;
             public long Size;
             public bool IsDirectory;
+            /// <summary>More pieces of this file follow (ISO 9660 multi-extent).</summary>
+            public bool MultiExtent;
+            /// <summary>The pieces, in order: (first sector, bytes). One for most files.</summary>
+            public List<KeyValuePair<long, long>> Extents = new List<KeyValuePair<long, long>>();
         }
 
         const int Sector = 2048;
@@ -75,7 +82,9 @@ namespace Sona.Installer
                 Lba = BitConverter.ToUInt32(d, at + 2),
                 Size = BitConverter.ToUInt32(d, at + 10),
                 IsDirectory = (d[at + 25] & 2) != 0,
+                MultiExtent = (d[at + 25] & 0x80) != 0,
             };
+            e.Extents.Add(new KeyValuePair<long, long>(e.Lba, e.Size));
             if (nameLength == 1 && (d[at + 33] == 0 || d[at + 33] == 1))
             {
                 e.Name = d[at + 33] == 0 ? "." : "..";
@@ -124,7 +133,15 @@ namespace Sona.Installer
                     continue;
                 }
                 var e = Record(data, at, joliet);
-                if (e.Name != "." && e.Name != "..") result.Add(e);
+                var previous = result.Count > 0 ? result[result.Count - 1] : null;
+                if (previous != null && previous.MultiExtent && previous.Name == e.Name)
+                {
+                    // The next piece of a big file.
+                    previous.Extents.Add(new KeyValuePair<long, long>(e.Lba, e.Size));
+                    previous.Size += e.Size;
+                    previous.MultiExtent = e.MultiExtent;
+                }
+                else if (e.Name != "." && e.Name != "..") result.Add(e);
                 at += length;
             }
             return result;
@@ -157,22 +174,34 @@ namespace Sona.Installer
         }
 
         /// <summary>Copies a file out; progress gets the bytes copied so far.</summary>
-        public void Copy(Entry e, Stream destination, Action<long> progress)
+        public void Copy(Entry e, Stream destination, Action<long> progress) =>
+            CopyRange(e, 0, e.Size, destination, progress);
+
+        /// <summary>Copies count bytes of a file, from offset on (offset a whole number of sectors).</summary>
+        public void CopyRange(Entry e, long offset, long count, Stream destination, Action<long> progress)
         {
+            if (offset % Sector != 0) throw new ArgumentException("offset must be a whole number of sectors");
             const int chunkSectors = 512;   // 1 MiB at a time
-            long left = e.Size;
-            long lba = e.Lba;
             long done = 0;
-            while (left > 0)
+            long skip = offset;
+            foreach (var extent in e.Extents)
             {
-                int sectors = (int)Math.Min(chunkSectors, (left + Sector - 1) / Sector);
-                byte[] data = ReadSectors(lba, sectors);
-                int n = (int)Math.Min(left, data.Length);
-                destination.Write(data, 0, n);
-                left -= n;
-                done += n;
-                lba += sectors;
-                progress?.Invoke(done);
+                if (done >= count) break;
+                if (skip >= extent.Value) { skip -= extent.Value; continue; }
+                long lba = extent.Key + skip / Sector;
+                long left = Math.Min(extent.Value - skip, count - done);
+                skip = 0;
+                while (left > 0)
+                {
+                    int sectors = (int)Math.Min(chunkSectors, (left + Sector - 1) / Sector);
+                    byte[] data = ReadSectors(lba, sectors);
+                    int n = (int)Math.Min(left, data.Length);
+                    destination.Write(data, 0, n);
+                    left -= n;
+                    done += n;
+                    lba += sectors;
+                    progress?.Invoke(done);
+                }
             }
         }
     }

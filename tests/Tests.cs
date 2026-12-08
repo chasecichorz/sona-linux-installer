@@ -13,7 +13,7 @@ namespace Sona.Installer.Tests
 {
     /// <summary>
     /// Tests for the parts that need no Windows. No test framework, so it
-    /// builds offline: dotnet run --project tests [path to a Sona netinst ISO]
+    /// builds offline: dotnet run --project tests [path to Sona's install disc]
     /// Some tests use tools from Linux to compare against (mkpasswd, python3,
     /// efibootmgr is not needed); they are skipped when the tool is missing.
     /// </summary>
@@ -34,10 +34,12 @@ namespace Sona.Installer.Tests
             LoadOptionTests();
             DiskPlanTests();
             MapsTests();
-            AnswersTests(args.Length > 1 ? args[1] : null);
+            // Sona's side is in this repository (../nixos); another folder can be given.
+            string sonaSide = args.Length > 1 ? args[1] : Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "..", "nixos"));
+            AnswersTests(File.Exists(Path.Combine(sonaSide, "sona_fromwindows.py")) ? sonaSide : null);
             DownloaderTests().GetAwaiter().GetResult();
             if (args.Length > 0 && File.Exists(args[0])) IsoTests(args[0]);
-            else Console.WriteLine("skip ISO tests (give the path of a Sona netinst ISO)");
+            else Console.WriteLine("skip ISO tests (give the path of Sona's install disc)");
             Console.WriteLine($"{passed} passed, {failed} failed");
             return failed == 0 ? 0 : 1;
         }
@@ -127,10 +129,16 @@ namespace Sona.Installer.Tests
             Ok(tooBig.Problem != null, "plan: more than the most is refused");
             var most = DiskPlan.Make(InstallMode.Alongside, c, cMin, parts, disk, max);
             Ok(most.Problem == null, "plan: the most offered fits");
-            Ok(most.NewCSize >= cMin + DiskPlan.WindowsReserve, "plan: Windows keeps its reserve");
+            Ok(most.NewCSize >= cMin + DiskPlan.WindowsReserve + DiskPlan.ImageReserve, "plan: Windows keeps its reserve, and room for the download");
             var replace = DiskPlan.Make(InstallMode.Replace, c, cMin, parts, disk, 0);
             Ok(replace.Problem == null && replace.InstallerOffset + replace.InstallerSize <= rec.Offset, "plan: replace puts the installer before recovery");
-            Ok(c.Size - replace.NewCSize <= DiskPlan.InstallerBytes + 2 * DiskPlan.MiB, "plan: replace shrinks C by about 4 GB only");
+            Ok(c.Size - replace.NewCSize <= DiskPlan.InstallerBytes + 2 * DiskPlan.MiB, "plan: replace shrinks C by about 9 GB only");
+            Ok(DiskPlan.BytesFor(8_300_000_000) == DiskPlan.InstallerBytes, "plan: an 8.3 GB disc fits the usual 9 GiB");
+            long bigger = DiskPlan.BytesFor(10L * DiskPlan.GiB);
+            Ok(bigger >= 10L * DiskPlan.GiB + 512 * DiskPlan.MiB && bigger % DiskPlan.MiB == 0, "plan: a bigger disc gets a bigger partition");
+            var big = DiskPlan.Make(InstallMode.Alongside, c, cMin, parts, disk, 80 * DiskPlan.GB, bigger);
+            Ok(big.Problem == null && big.InstallerSize == bigger, "plan: the partition's size follows the disc");
+            Ok(DiskPlan.LeftoverMinBytes > DiskPlan.GiB, "leftover: Sona's own 1 GiB boot partition is never taken for the installer's");
             // Free space already after C: no shrink needed.
             var c2 = P(3, 117, 100 * 1024, DiskPlan.BasicType);
             var parts2 = new List<PartitionInfo> { esp, msr, c2, rec };
@@ -164,7 +172,7 @@ namespace Sona.Installer.Tests
             var back = Json.Parse(Encoding.UTF8.GetString(bytes));
             Ok(Json.Str(back, "boot_entry") == "0007" && Json.Str(Json.Get(back, "disk"), "gpt_guid") == "0f5c1a2b-3c4d-4e5f-8a9b-0c1d2e3f4a5b", "answers: entry number and bare lower-case GUID");
             Ok(Answers.SumFile(bytes).StartsWith(Answers.Sha256Hex(bytes) + "  sona-answers.json"), "answers: checksum file");
-            if (sonaInstallerDir == null) { Console.WriteLine("skip Sona-side answers check (give the Sona installer folder as the second argument)"); return; }
+            if (sonaInstallerDir == null) { Console.WriteLine("skip Sona-side answers check (no ../nixos/sona_fromwindows.py)"); return; }
             string dir = Path.Combine(Path.GetTempPath(), "sona-answers-test-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             try
@@ -188,11 +196,14 @@ namespace Sona.Installer.Tests
         static async Task DownloaderTests()
         {
             Ok(Downloader.ParseSum("<!DOCTYPE html><html>") == null, "download: a web page is not a checksum");
-            Ok(Downloader.ParseSum(new string('a', 64) + "  sona-netinst.iso\n") == new string('a', 64), "download: checksum file read");
-            string rss = "<rss><item><link>https://sourceforge.net/projects/sona-linux/files/sona-netinst-26.11.20261203.dd3cfca-x86_64-linux.iso/download</link><pubDate>Sun, 06 Dec 2026 11:04:32 UT</pubDate></item>" +
-                         "<item><link>https://sourceforge.net/projects/sona-linux/files/sona-netinst-26.11.20261201.aaaaaaa-x86_64-linux.iso/download</link><pubDate>Tue, 01 Dec 2026 11:04:32 UT</pubDate></item>" +
-                         "<item><link>https://sourceforge.net/projects/sona-linux/files/sona-netinst-26.11.20261203.dd3cfca-x86_64-linux.iso.sha256/download</link><pubDate>Mon, 07 Dec 2026 11:04:32 UT</pubDate></item></rss>";
-            Ok(Downloader.NewestNetinst(rss) == "sona-netinst-26.11.20261203.dd3cfca-x86_64-linux.iso", "download: newest image in SourceForge's list, not its .sha256");
+            Ok(Downloader.ParseSum(new string('a', 64) + "  sona-26.11.20261203.dd3cfca-x86_64-linux.iso\n") == new string('a', 64), "download: checksum file read");
+            string rss = "<rss><item><link>https://sourceforge.net/projects/sona-linux/files/sona-26.11.20261203.dd3cfca-x86_64-linux.iso/download</link><pubDate>Sun, 06 Dec 2026 11:04:32 UT</pubDate></item>" +
+                         "<item><link>https://sourceforge.net/projects/sona-linux/files/sona-26.11.20261201.aaaaaaa-x86_64-linux.iso/download</link><pubDate>Tue, 01 Dec 2026 11:04:32 UT</pubDate></item>" +
+                         "<item><link>https://sourceforge.net/projects/sona-linux/files/sona-kids-26.11.20261208.bbbbbbb-x86_64-linux.iso/download</link><pubDate>Tue, 08 Dec 2026 11:04:32 UT</pubDate></item>" +
+                         "<item><link>https://sourceforge.net/projects/sona-linux/files/sona-netinst-26.11.20261208.ccccccc-x86_64-linux.iso/download</link><pubDate>Tue, 08 Dec 2026 11:04:32 UT</pubDate></item>" +
+                         "<item><link>https://sourceforge.net/projects/sona-linux/files/sona-26.11.20261203.dd3cfca-x86_64-linux.iso.sha256/download</link><pubDate>Mon, 07 Dec 2026 11:04:32 UT</pubDate></item></rss>";
+            Ok(Downloader.NewestImage(rss) == "sona-26.11.20261203.dd3cfca-x86_64-linux.iso", "download: newest install disc in SourceForge's list, not its .sha256, Sona Kids or a network installer");
+            Ok(Downloader.Mirrors.Length == 1 && Downloader.Mirrors[0].Url == "http://paralleledition.xyz/sona.iso", "download: the one mirror is paralleledition.xyz");
 
             // A small web server that breaks the connection half way the first time, to test carrying on.
             var data = new byte[3 * 1024 * 1024 + 17];
@@ -255,12 +266,16 @@ namespace Sona.Installer.Tests
 
         static void IsoTests(string path)
         {
+            DiscImage image;
             using (var iso = IsoReader.Open(path))
             {
                 var boot = Json.Parse(Encoding.UTF8.GetString(iso.ReadAll("/sona-wininst/boot.json")));
-                Ok(Json.Str(boot, "label") == "SONAWIN" && (Json.Str(boot, "options") ?? "").Contains("copytoram"), "iso: boot.json read");
+                string options = Json.Str(boot, "options") ?? "";
+                Ok(Json.Str(boot, "label") == "SONAWIN" && options.Contains("sona.wininst=1") && !options.Contains("copytoram"),
+                    "iso: boot.json read; started from Windows, not copied into memory");
                 var sq = iso.Find("/nix-store.squashfs");
-                Ok(sq != null && sq.Size > 100_000_000, $"iso: nix-store.squashfs found ({sq?.Size} bytes)");
+                Ok(sq != null && sq.Size > DiscImage.Fat32MaxFile && sq.Extents.Count > 1,
+                    $"iso: nix-store.squashfs found, bigger than a FAT32 file can be, in {sq?.Extents.Count} pieces ({sq?.Size} bytes)");
                 foreach (string f in new[] { "/sona-wininst/bzImage", "/sona-wininst/initrd", "/sona-wininst/systemd-bootx64.efi" })
                 {
                     byte[] mine = iso.ReadAll(f);
@@ -269,6 +284,37 @@ namespace Sona.Installer.Tests
                     string sum = File.Exists(tmp) ? Answers.Sha256Hex(File.ReadAllBytes(tmp)) : null;
                     if (File.Exists(tmp)) { File.SetAttributes(tmp, FileAttributes.Normal); File.Delete(tmp); }
                     Ok(sum != null && sum.StartsWith(Answers.Sha256Hex(mine)), $"iso: {f} read the same as xorriso reads it");
+                }
+                image = DiscImage.Check(iso);
+                Ok(image.PartCount >= 2 && image.Bytes <= DiskPlan.BytesFor(image.Bytes) - 512 * DiskPlan.MiB, $"iso: the store goes in {image.PartCount} parts, and fits SONAWIN");
+            }
+            // The whole copy, as onto SONAWIN: every part below FAT32's
+            // limit, and joined they are the disc's store, byte for byte,
+            // as xorriso reads it (with zeros at the end).
+            string dir = Path.Combine(Environment.GetEnvironmentVariable("SONA_TEST_TMP") ?? Path.GetTempPath(), "sona-copy-test-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                image.CopyTo(path, dir, null, null, CancellationToken.None);
+                var parts = Enumerable.Range(0, (int)image.PartCount).Select(n => Path.Combine(dir, image.PartName(n).TrimStart('/'))).ToList();
+                Ok(parts.All(File.Exists) && parts.All(p => new FileInfo(p).Length <= DiscImage.Fat32MaxFile), "copy: every part is there, each small enough for FAT32");
+                Ok(parts.All(p => new FileInfo(p).Length % 4096 == 0), "copy: every part a whole number of 4 KiB blocks");
+                string joined = Path.Combine(dir, "joined");
+                string theirs = Path.Combine(dir, "theirs");
+                Tool("sh", $"-c \"cat {string.Join(" ", parts)} > {joined}\"");
+                Tool("nix", $"shell nixpkgs#xorriso -c osirrox -indev {path} -extract /nix-store.squashfs {theirs}");
+                long size = new FileInfo(theirs).Length;
+                Tool("sh", $"-c \"truncate -s {new FileInfo(joined).Length} {theirs}; chmod u+w {theirs}\"");
+                string a = Tool("sha256sum", joined)?.Split(' ')[0];
+                string b = Tool("sha256sum", theirs)?.Split(' ')[0];
+                Ok(a != null && a == b && size == image.StoreBytes, "copy: the parts joined are the disc's store");
+                Ok(File.Exists(Path.Combine(dir, "sona-wininst", "boot.json")) && File.Exists(Path.Combine(dir, "sona-wininst", "initrd")), "copy: the boot files are there");
+            }
+            finally
+            {
+                if (Directory.Exists(dir))
+                {
+                    foreach (var f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+                    Directory.Delete(dir, true);
                 }
             }
         }
