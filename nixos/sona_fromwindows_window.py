@@ -165,6 +165,7 @@ def main():
     else:
         return 0
     w = Window()
+    w.connect("destroy", Gtk.main_quit)
     w.show_all()
     w.state = None      # show_all showed every button: sort them out again
     w.update()
