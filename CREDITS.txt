@@ -1,0 +1,46 @@
+Credits
+
+The Sona Linux Installer is free software under the GNU General Public
+License, version 3 (see LICENSE).
+
+Parts of it come from hop, by Arjun Ingole
+(https://github.com/Arjun-Ingole/hop), which installs Linux next to Windows
+without a USB stick. hop is under the MIT License:
+
+    Copyright 2026 Arjun Ingole
+
+    Permission is hereby granted, free of charge, to any person obtaining a
+    copy of this software and associated documentation files (the
+    "Software"), to deal in the Software without restriction, including
+    without limitation the rights to use, copy, modify, merge, publish,
+    distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so, subject to
+    the following conditions:
+
+    The above copyright notice and this permission notice shall be included
+    in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+    OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+    IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+    CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+    TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+    SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+What came from hop:
+- src/Windows/Firmware.cs and src/Core/LoadOption.cs: writing UEFI startup
+  entries (Boot#### and BootNext) directly from Windows, adapted.
+- The idea of the layout (a small FAT32 installer partition next to the
+  Windows drive, started once through BootNext), and the lessons in hop's
+  docs/ARCHITECTURE.md: that many firmwares only start programs from the
+  EFI system partition, and how to make the startup entry.
+- The unattended Windows set-up file used to test it in a virtual machine
+  (tools/vm/autounattend.xml in hop), adapted.
+
+Sona's installer side (what runs after the restart) is part of Sona:
+https://github.com/chasecichorz/Sona (installer/sona_fromwindows.py and
+netinst.nix).
+
+The boot loader put on the EFI partition is systemd-boot, from systemd
+(LGPL-2.1-or-later), taken from Sona's installer image.
