@@ -31,11 +31,12 @@ into this repository (`nixos/`).
     keeps 8 GB on drive C for the download; Sona's own 1 GiB boot
     partition is never taken for a leftover SONAWIN;
   - the answers are read and accepted by `nixos/sona_fromwindows.py`.
-- `nixos/test_fromwindows.py`: 35 checks: the answers (refused when
+- `nixos/test_fromwindows.py`: 39 checks: the answers (refused when
   damaged or odd), the disk plans on made-up partition tables, the
   `configuration.nix` written for the new computer parses as Nix (and still
   does once the first-start lines have taken themselves out), the
-  first-start script parses as shell, the `nixos-install` command line.
+  first-start script parses as shell, the `nixos-install` command line,
+  and the new computer's `flake.lock` locked to the disc's copies.
 - In Sona (branch windows-installer-big-disc, with this branch as its
   input): the programs, hardware and installer checks pass; the installed
   system and the disc evaluate; the disc builds.
@@ -47,7 +48,73 @@ The same Windows 11 Enterprise evaluation as before, in QEMU with OVMF
 unattended (`--answers FILE --yes`), downloading the big disc from a web
 server on the host. Each run used a fresh copy of the Windows disk.
 
-RESULTS
+- **Windows' side** (every run): the checks passed; the program downloaded
+  the 8.3 GB disc and checked its SHA-256, shrank C (by 54 GB next to
+  Windows, by 9 GB to replace it), made the 9 GiB SONAWIN, copied the
+  kernel, initrd, boot.json and the store as 4 parts (each checked
+  against the disc), deleted the download from drive C, put systemd-boot
+  on the EFI partition, added the startup entry and set BootNext. About
+  two minutes, with the disc on a local web server.
+- **The disc, started from SONAWIN**: the firmware started the entry,
+  systemd-boot found SONAWIN and started the disc's kernel; the initrd
+  joined the 4 parts (`/dev/dm-0`, read-only) and mounted the store from
+  it, with SONAWIN mounted read-only at `/iso`. Nothing was copied into
+  memory; the machine had 8 GB. The Sona desktop and Linda started, and
+  the install window opened; Calamares, the welcome tour and the update
+  check did not.
+- **Next to Windows** and **replacing Windows**: the disc said what it
+  would do (recorded and read back with whisper), counted down, made the
+  partitions, installed Sona in about 5 minutes (saying 10, 20 ... 90
+  percent) and restarted. At Sona's first start SONAWIN was removed and
+  Sona's partition grew over its space while in use (next to Windows to
+  49.9 GB; replacing to 119 GB, the whole disk but a 1 GB EFI partition),
+  and the lines that do it took themselves out of `configuration.nix`.
+  No "Sona installer" startup entry was left. Next to Windows, the boot
+  menu listed NixOS (Sona) and Windows Boot Manager; replacing, Windows'
+  old entry was gone. Sona reached the desktop and Linda talked (it read
+  the welcome tour, recorded and read back).
+- **Escape during the countdown**: "Stopped, as you asked"; nothing was
+  changed; Escape again stayed in the live desktop. Restarted, Windows
+  started, with C, SONAWIN and the recovery partition as before.
+- **Undo**: an install made to fail on purpose at its last step, and a
+  whole install without the restart followed by `--undo --yes`, both put
+  everything back: C exactly 127611699200 bytes again, the 9 GiB SONAWIN
+  gone, the EFI folder and the startup entry gone.
+- **Failures while installing put the disk back** (seen three times, from
+  bugs found on the way, all fixed): the new partitions were removed and
+  SONAWIN marked as a boot partition again, so Windows starts as before.
+- **The internet**: with the machine's network cut before the disc
+  started, the install first failed because Nix 2.35 downloads an input
+  locked to GitHub even when its copy is in the store. The new computer's
+  `flake.lock` now locks every input to its copy on the disc (and a test
+  showed that "Update everything" locks them to GitHub again). What is
+  still downloaded while installing: two sources Linda's build fetches with
+  `builtins.fetchTree` (espeak-ng and sonic, a few MB). So the disc needs
+  the internet, connects first, and stops with nothing changed without it.
+  Tested: with the network cut, the final disc said "This computer is not
+  on the internet. Plug in a network cable now", waited two minutes, said
+  that nothing was changed and restarted into Windows, which started with
+  its disk as the program had left it.
+
+Found and fixed on the way: `mount` did not recognise the new ext4
+partition (its module was not loaded yet); the welcome tour opened over
+the install window and would have taken Escape; the offline options were
+put in the wrong place on `nixos-install`'s command line; the first
+sentences were lost under the login sound.
+
+### Not tested (December 8)
+
+- No real computer, no real screen reader (Linda was heard only through a
+  recording of the virtual machine), no firmware but OVMF.
+- Wi-Fi: the test machine had a cable network only, so connecting to the
+  Wi-Fi network carried over from Windows was not tried.
+- BitLocker, Secure Boot on, a laptop battery, a 4K-sector disk, a second
+  disk, Intel RST.
+- A restart in the middle of a "replace" install (the way back in).
+- The download from SourceForge and paralleledition.xyz: only parsing and
+  a local server. No published disc has the `sona-wininst` folder yet: a
+  disc built from Sona with this module has to be published first.
+
 
 ## December 7, 2026: the network installer version (history)
 
