@@ -801,6 +801,13 @@ def stop_unchanged(why):
 DONE = {"made": [], "sonawin_type": None}
 
 
+def load_modules():
+    """The live system runs from memory and FAT: ext4 is not loaded yet, and
+    mount does not always load it by itself for a file system made a
+    moment ago (seen in a test: "wrong fs type")."""
+    run(["modprobe", "-a", "ext4", "vfat", "nls_cp437", "nls_iso8859_1"], check=False)
+
+
 def unmount_others(dev, keep):
     """Anything on the disk the live system mounted by itself, except
     SONAWIN, is unmounted before the disk is changed."""
@@ -837,6 +844,7 @@ def prepare_alongside(a, dev, win):
         stop_unchanged(str(e))
     set_state("working")
     try:
+        load_modules()
         unmount_others(dev, win)
         if old:
             delete_partitions(dev, old)
@@ -852,10 +860,10 @@ def prepare_alongside(a, dev, win):
         run(["wipefs", "-a", rootp], check=False)
         run(["mkfs.fat", "-F", "32", "-n", "SONABOOT", bootp])
         run(["mkfs.ext4", "-F", "-L", "sona", rootp])
-        run(["mount", rootp, "/mnt"])
+        run(["mount", "-t", "ext4", rootp, "/mnt"])
         run(["mkdir", "-p", "/mnt/boot", "/mnt/efi"])
-        run(["mount", "-o", "umask=0077", bootp, "/mnt/boot"])
-        run(["mount", "-o", "umask=0077", esps[0]["node"], "/mnt/efi"])
+        run(["mount", "-t", "vfat", "-o", "umask=0077", bootp, "/mnt/boot"])
+        run(["mount", "-t", "vfat", "-o", "umask=0077", esps[0]["node"], "/mnt/efi"])
     except (subprocess.CalledProcessError, Bad, OSError):
         failed(a, dev, "The disk could not be prepared.")
     return rootp
@@ -874,6 +882,7 @@ def prepare_replace(a, dev, win):
     say("Erasing Windows and everything else on this disk.")
     try:
         run(["umount", "-R", "/mnt"], check=False)
+        load_modules()
         unmount_others(dev, win)
         doomed = [p for p in t["partitions"] if p["number"] != sonawin["number"]]
         for p in doomed:
@@ -884,9 +893,9 @@ def prepare_replace(a, dev, win):
         run(["wipefs", "-a", rootp], check=False)
         run(["mkfs.fat", "-F", "32", "-n", "BOOT", espp])
         run(["mkfs.ext4", "-F", "-L", "sona", rootp])
-        run(["mount", rootp, "/mnt"])
+        run(["mount", "-t", "ext4", rootp, "/mnt"])
         run(["mkdir", "-p", "/mnt/boot"])
-        run(["mount", "-o", "umask=0077", espp, "/mnt/boot"])
+        run(["mount", "-t", "vfat", "-o", "umask=0077", espp, "/mnt/boot"])
         keep_a_way_back(a, dev, espp)
     except (subprocess.CalledProcessError, Bad, OSError):
         failed(a, dev, "The disk could not be prepared.")

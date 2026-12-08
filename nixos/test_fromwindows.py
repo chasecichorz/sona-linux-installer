@@ -6,6 +6,8 @@
 # with a first-start script that is shell that parses.
 
 import copy
+import sys as _sys
+_sys.dont_write_bytecode = True
 import importlib.util
 import json
 import os
