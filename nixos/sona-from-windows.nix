@@ -222,10 +222,16 @@ in
       };
       boot.kernelParams = [ "sona.wininst=1" ];
 
-      # 2. above: no Calamares at login; this instead.
+      # 2. above: no Calamares at login; this instead. Nor Sona's welcome
+      # tour or update check: a window of theirs on top would take the
+      # Escape meant for this one.
       environment.extraSetup = ''
-        rm -f $out/etc/xdg/autostart/calamares.desktop
+        rm -f $out/etc/xdg/autostart/calamares.desktop \
+          $out/etc/xdg/autostart/sona-welcome.desktop \
+          $out/etc/xdg/autostart/sona-update-check.desktop
       '';
+      environment.etc."xdg/autostart/sona-welcome.desktop".enable = lib.mkForce false;
+      environment.etc."xdg/autostart/sona-update-check.desktop".enable = lib.mkForce false;
       environment.systemPackages = [ programs pkgs.efibootmgr pkgs.gptfdisk ];
       environment.etc."xdg/autostart/sona-from-windows.desktop".text = ''
         [Desktop Entry]

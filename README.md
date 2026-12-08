@@ -17,9 +17,11 @@ It is made for blind people first:
   Automation live region), and, when no screen reader is running, spoken by
   the program itself with Windows' own voice (SAPI). The **Speak each
   step** check box (Alt+S) switches its own voice on or off.
-- After the restart, Sona's installer talks by itself (Fenrir), says what
-  it is going to do, and gives 30 seconds to press Escape and stop before it
-  changes anything.
+- After the restart, Sona's install disc starts as it does from a USB
+  stick: the Sona desktop with the Linda screen reader talking. It says
+  what it is going to do, and gives 30 seconds to press Escape and stop
+  before it changes anything. Then it installs by itself, with no
+  internet needed.
 
 ## What it does, step by step
 
@@ -27,8 +29,10 @@ It is made for blind people first:
    - UEFI and a GPT disk. Old legacy-BIOS or MBR computers are refused,
      with an explanation (Sona can still be installed from a USB stick).
    - Free space: next to Windows, Sona needs at least 40 GB (60 or more is
-     better), on top of 15 GB Windows keeps free. It asks Windows how far
-     drive C can shrink (`Get-PartitionSupportedSize`).
+     better), on top of 15 GB Windows keeps free and 8 GB for the download
+     while it is on drive C. It asks Windows how far drive C can shrink
+     (`Get-PartitionSupportedSize`). The download needs about 9 GB free on
+     drive C.
    - BitLocker or Device Encryption (`Win32_EncryptableVolume`). If it is
      on, BitLocker is paused for three restarts while installing. Next to
      Windows, Windows may ask for the recovery key when started from Sona's
@@ -39,7 +43,8 @@ It is made for blind people first:
      (`powercfg /hibernate off`), because a half-shut-down Windows drive can
      be damaged.
    - On a laptop, the charger must be plugged in.
-   - Memory (4 GB at least) and the internet.
+   - Memory (4 GB at least; 8 GB is better) and the internet (for the
+     download only).
 2. **Choice**: *Next to Windows* (choose the size) or *Replace Windows*.
    Replacing asks twice, naming the exact disk, and offers to copy
    Documents, Desktop, Music, Pictures, Videos and Downloads to a USB drive
@@ -50,30 +55,33 @@ It is made for blind people first:
    offers to carry that network and its password over
    (`netsh wlan export profile key=clear`, read and deleted at once).
    Time zone, keyboard layout and language are taken from Windows.
-4. **Downloads** Sona's network installer image (about 1.7 GB), from
-   SourceForge first, then 95alive.net, then paralleledition.xyz. The
-   fingerprint (SHA-256) comes from SourceForge over HTTPS (or 95alive.net
-   over HTTPS if SourceForge can't be reached; never from the plain-HTTP
-   mirror). A download that doesn't match is thrown away and the next place
-   is tried. An interrupted download carries on where it stopped. The image
-   is kept in `%ProgramData%\SonaLinuxInstaller`, which only administrators
-   can change.
+4. **Downloads** Sona's install disc (the same `sona-VERSION-x86_64-linux.iso`
+   as for a USB stick, about 8 GB): the newest one in SourceForge's file
+   list, from SourceForge, or if that fails from paralleledition.xyz
+   (`sona.iso`). The fingerprint (SHA-256) comes only from SourceForge,
+   over HTTPS (the `.sha256` file beside the disc), never from the
+   plain-HTTP mirror. A download that doesn't match is thrown away and the
+   next place is tried. An interrupted download carries on where it
+   stopped. The disc is kept in `%ProgramData%\SonaLinuxInstaller`, which
+   only administrators can change, and deleted once it is on SONAWIN.
 5. **A spoken summary** of everything that will happen. Nothing has been
    changed until you press Install and say yes.
 6. **The changes**, each written down first in
    `%ProgramData%\SonaLinuxInstaller\state.json`:
    1. BitLocker paused (if on), Fast Startup off.
    2. Drive C shrunk with Windows' own `Resize-Partition`, if needed.
-   3. A 4 GB FAT32 partition, label `SONAWIN`, made straight after Sona's
-      space (`New-Partition`, `Format-Volume`).
+   3. A 9 GB FAT32 partition, label `SONAWIN`, made straight after Sona's
+      space (`New-Partition`, `Format-Volume`). A disc that needs more gets
+      more.
    4. The boot loader (systemd-boot, from Sona's image) copied to
       `\EFI\sona-installer\BOOTX64.EFI` on Windows' EFI partition.
    5. A UEFI startup entry, "Sona installer", added at the end of the boot
       order (Windows stays first).
-   6. Sona's installer copied from the image onto SONAWIN (kernel, initrd,
-      `nix-store.squashfs`) and each file checked against the image; a
-      boot-menu entry for it; and the answers (`sona-answers.json` with its
-      SHA-256 in `sona-answers.sha256`).
+   6. The disc's files copied onto SONAWIN (kernel, initrd, and the store
+      `nix-store.squashfs` in parts, see below) and each file checked
+      against the disc; a boot-menu entry for it; and the answers
+      (`sona-answers.json` with its SHA-256 in `sona-answers.sha256`). The
+      downloaded disc is then deleted from drive C.
    7. SONAWIN's drive letter removed and its partition type set to
       XBOOTLDR (`diskpart set id=bc13c2ff-...`).
 
@@ -103,14 +111,32 @@ After    [EFI][MSR][ C: Windows    ][ space for Sona ][SONAWIN][Recovery]
   *XBOOTLDR* partition on the same disk. SONAWIN has the XBOOTLDR type, so
   systemd-boot finds `\loader\entries\sona-installer.conf` there and starts
   Sona's kernel and initrd from SONAWIN.
-- Sona's image carries a second initrd for this (built by Sona's flake,
-  `netinst.nix`): it finds the installer on the partition labelled SONAWIN
-  instead of a CD, and copies it all into memory (`copytoram`). So SONAWIN
-  is free to be changed, or erased when Windows is replaced.
-- `sona.wininst=1` on the kernel's command line tells Sona's installer to
-  read the answers (`installer/sona_fromwindows.py` in Sona).
+- Sona's install disc carries a second initrd for this. It is made by
+  this repository's NixOS module, `nixos/sona-from-windows.nix`, which
+  Sona's flake takes as an input and its live disc (`iso.nix`) imports.
+  The initrd finds the disc on the partition labelled SONAWIN instead of
+  a DVD or USB stick.
+- **The store is bigger than a FAT32 file can be.** The disc's store
+  (`nix-store.squashfs`) is about 7 GB; FAT32 holds at most 4 GiB less
+  one byte in a file, and the firmware can only read FAT. So the program
+  writes it as parts of 2 GiB (`nix-store.squashfs.000`, `.001`, ...;
+  `boot.json` on the disc says how), the last filled up to 4 KiB with
+  zeros. The initrd joins them with the kernel's device mapper (a
+  read-only `linear` device over one read-only loop device per part) and
+  mounts that as the store. Nothing is copied: the disc's ISO 9660 file
+  system stores the file in pieces too, and the program reads them
+  (`IsoReader`, multi-extent).
+- **Nothing is copied into memory.** The network installer used to copy
+  itself into memory (`copytoram`), but the big disc's store would need
+  12 GB of memory or more that way. So SONAWIN stays mounted, read-only,
+  while Sona is installed, and is removed only at Sona's first start.
+- `sona.wininst=1` on the kernel's command line starts the install from
+  Windows' answers (`nixos/sona_fromwindows.py`, a system service, which
+  talks through Speech Dispatcher next to Linda, and a small window,
+  `nixos/sona_fromwindows_window.py`, that takes Escape and Enter). The
+  Calamares installer does not open by itself then.
 
-Then Sona's installer:
+Then the disc:
 
 - **Next to Windows**: makes a 1 GB boot partition (XBOOTLDR, for Sona's
   kernels, because Windows' EFI partition is often only 100 MB) and Sona's
@@ -123,9 +149,18 @@ Then Sona's installer:
   makes a new EFI partition and Sona's, and keeps a way back in: the
   installer's boot loader and a startup entry on the new EFI partition, so
   a restart before the end starts the installer again instead of nothing.
-- Afterwards, in both modes: removes SONAWIN, the boot loader copy and the
-  temporary startup entry, and grows Sona's partition over SONAWIN's
-  space. Wi-Fi networks used while installing are kept for Sona.
+  SONAWIN is never touched: Sona's partition ends where SONAWIN starts.
+- It installs Sona with `nixos-install` from the disc's own store, the way
+  the Calamares installer on the same disc does: the new computer's
+  `flake.nix` and `flake.lock` point at the copy of Sona on the disc, and
+  every part Sona is made of is on it. No internet is needed.
+- Afterwards, in both modes: the Wi-Fi network carried over from Windows
+  is set up for Sona, the boot loader copy and the temporary startup entry
+  go, SONAWIN stops being a boot partition, and the answers are
+  overwritten. SONAWIN is still in use, so a few lines in the new
+  computer's `configuration.nix` remove it at Sona's first start and grow
+  Sona's partition (ext4, while in use) over its space; then those lines
+  take themselves out of the file.
 - If it fails next to Windows, it removes its new partitions again, so
   Windows starts as before.
 
@@ -164,26 +199,29 @@ What Sona would need to start with Secure Boot on:
   fails before the restart, or later with the program's Remove button.
 - The download is never used unless its SHA-256 matches.
 - The Wi-Fi password, if you allow it, is on SONAWIN in plain text until
-  Sona is installed, when SONAWIN is removed. The account password is only
-  ever written as a hash.
+  Sona is installed, when the answers are overwritten; it is then in
+  Sona's NetworkManager settings, readable only by the administrator. The
+  account password is only ever written as a hash.
 
 ## Requirements
 
 Windows 10 or 11, 64-bit, with .NET Framework 4.8 (part of Windows 10 1903
 and later, and of Windows 11). A UEFI computer with a GPT disk, Secure Boot
-off, 4 GB of memory or more, the internet, and an administrator account.
+off, 4 GB of memory or more (8 is better), about 9 GB free on drive C,
+the internet for the download, and an administrator account.
 
 ## Building
 
 On Linux, with Nix:
 
     nix build                 # result/SonaLinuxInstaller.exe (about 150 KB)
-    nix flake check           # the tests of the parts that need no Windows
+    nix flake check           # the tests of the parts that need no Windows,
+                              # and of Sona's side (nixos/test_fromwindows.py)
 
 or by hand, in `nix develop`:
 
     dotnet build -c Release -p:EnableWindowsTargeting=true
-    cd tests && dotnet run -- PATH/TO/sona-netinst.iso PATH/TO/Sona/installer
+    cd tests && dotnet run -- PATH/TO/sona-VERSION-x86_64-linux.iso
 
 C# on .NET Framework 4.8 (WinForms), built with the .NET 8 SDK. The only
 package it needs is Microsoft's .NET Framework 4.8 reference assemblies.
@@ -198,11 +236,25 @@ Command line, for testing (no window):
 
 `FILE` is JSON: `{"mode": "alongside" or "replace", "sona_gb": 45,
 "username": "...", "password": "...", "full_name": "...", "hostname":
-"...", "iso": "D:\\sona-netinst.iso"` or `"source_url": "http://...",
+"...", "iso": "D:\\sona.iso"` or `"source_url": "http://...",
 "sha256": "...", "carry_wifi": false, "cancel_seconds": 30, "allow":
 ["secureboot"], "restart": true}`.
 
 The log is `%ProgramData%\SonaLinuxInstaller\log.txt`.
+
+## Sona's side
+
+`nixos/` is the part that runs on Sona's install disc. Sona's `flake.nix`
+has it as an input (`sona-linux-installer`, with
+`inputs.nixpkgs.follows = "nixpkgs"`), and `iso.nix` imports
+`nixosModules.sona-from-windows` with:
+
+    sona.fromWindows.enable = true;
+    sona.fromWindows.hardwareScript = ./installer/sona-hardware.py;
+
+`nix build .#sona-from-windows-files` in Sona builds the boot files alone.
+A disc made before this module (before December 2026) has no
+`sona-wininst` folder; the program says so and stops.
 
 ## How it was tested
 

@@ -108,6 +108,9 @@ class Window(Gtk.Window):
         if state != self.state:
             self.state = state
             word = state.split()[0] if state else ""
+            if word in ("countdown", "done", "unchanged"):
+                # A key is wanted now: this window to the front.
+                self.present()
             if word == "countdown":
                 self.status.set_text("Nothing has been changed yet. Escape stops; Enter starts now.")
                 self.main.set_label("Start now")
