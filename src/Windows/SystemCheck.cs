@@ -284,7 +284,7 @@ $s = Invoke-CimMethod -InputObject $v -MethodName GetConversionStatus
 
         public static bool Online()
         {
-            foreach (string url in new[] { "https://sourceforge.net/", "https://github.com/" })
+            foreach (string url in new[] { "https://sonalinux.com/", "https://sourceforge.net/", "https://github.com/" })
             {
                 try
                 {

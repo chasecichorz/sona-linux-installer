@@ -197,13 +197,11 @@ namespace Sona.Installer.Tests
         {
             Ok(Downloader.ParseSum("<!DOCTYPE html><html>") == null, "download: a web page is not a checksum");
             Ok(Downloader.ParseSum(new string('a', 64) + "  sona-26.11.20261203.dd3cfca-x86_64-linux.iso\n") == new string('a', 64), "download: checksum file read");
-            string rss = "<rss><item><link>https://sourceforge.net/projects/sona-linux/files/sona-26.11.20261203.dd3cfca-x86_64-linux.iso/download</link><pubDate>Sun, 06 Dec 2026 11:04:32 UT</pubDate></item>" +
-                         "<item><link>https://sourceforge.net/projects/sona-linux/files/sona-26.11.20261201.aaaaaaa-x86_64-linux.iso/download</link><pubDate>Tue, 01 Dec 2026 11:04:32 UT</pubDate></item>" +
-                         "<item><link>https://sourceforge.net/projects/sona-linux/files/sona-kids-26.11.20261208.bbbbbbb-x86_64-linux.iso/download</link><pubDate>Tue, 08 Dec 2026 11:04:32 UT</pubDate></item>" +
-                         "<item><link>https://sourceforge.net/projects/sona-linux/files/sona-netinst-26.11.20261208.ccccccc-x86_64-linux.iso/download</link><pubDate>Tue, 08 Dec 2026 11:04:32 UT</pubDate></item>" +
-                         "<item><link>https://sourceforge.net/projects/sona-linux/files/sona-26.11.20261203.dd3cfca-x86_64-linux.iso.sha256/download</link><pubDate>Mon, 07 Dec 2026 11:04:32 UT</pubDate></item></rss>";
-            Ok(Downloader.NewestImage(rss) == "sona-26.11.20261203.dd3cfca-x86_64-linux.iso", "download: newest install disc in SourceForge's list, not its .sha256, Sona Kids or a network installer");
-            Ok(Downloader.Mirrors.Length == 1 && Downloader.Mirrors[0].Url == "http://paralleledition.xyz/sona.iso", "download: the one mirror is paralleledition.xyz");
+            Ok(Downloader.FileName == "sona.iso", "download: the disc is sona.iso");
+            Ok(Downloader.Places.Length == 2 && Downloader.Places[0].Url == "https://sonalinux.com/sona.iso"
+               && Downloader.Places[1].Url == "https://sourceforge.net/projects/sona-linux/files/sona.iso/download",
+               "download: from sonalinux.com, then SourceForge");
+            Ok(Array.TrueForAll(Downloader.SumPlaces, p => p[1].StartsWith("https://")), "download: the checksum is read over HTTPS only");
 
             // A small web server that breaks the connection half way the first time, to test carrying on.
             var data = new byte[3 * 1024 * 1024 + 17];

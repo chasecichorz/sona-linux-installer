@@ -39,7 +39,7 @@ namespace Sona.Installer
         public const long GiB = 1024L * MiB;
         public const long GB = 1000L * 1000 * 1000;
         /// <summary>
-        /// The size of SONAWIN: the big install disc's files (about 7.5 GB)
+        /// The size of SONAWIN: the big install disc's files (about 9 GB)
         /// and room to spare. A disc that needs more gets more (BytesFor).
         /// </summary>
         public const long InstallerBytes = 9 * GiB;
@@ -48,7 +48,7 @@ namespace Sona.Installer
         /// SONAWIN (and is deleted then), so drive C must keep room for it
         /// while it shrinks.
         /// </summary>
-        public const long ImageReserve = 8 * GB;
+        public const long ImageReserve = 10 * GB;
 
         /// <summary>An XBOOTLDR partition this big or bigger is SONAWIN (Sona's own boot partition is 1 GiB).</summary>
         public const long LeftoverMinBytes = 2 * GiB;

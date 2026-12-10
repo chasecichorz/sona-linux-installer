@@ -153,7 +153,7 @@ if (-not $p.DriveLetter -or [int][char]$p.DriveLetter -eq 0) {{
 
                 s.Ready = true; s.Save();
                 // The download is on SONAWIN now, checked: the copy on drive C
-                // (7.5 GB) is no longer needed. A disc the person gave is kept.
+                // (about 9 GB) is no longer needed. A disc the person gave is kept.
                 if (string.Equals(Path.GetDirectoryName(Path.GetFullPath(c.IsoPath)), Path.GetFullPath(State.Folder), StringComparison.OrdinalIgnoreCase))
                 {
                     try { File.Delete(c.IsoPath); Log("The downloaded disc on drive C was deleted; its copy is on the installer's partition."); }

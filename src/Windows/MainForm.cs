@@ -447,8 +447,8 @@ namespace Sona.Installer
         void ShowDownload()
         {
             NewPage("Downloading Sona's install disc",
-                "Sona's install disc (about 7.5 GB) is being downloaded from SourceForge, or if that fails from paralleledition.xyz. " +
-                "Its fingerprint (SHA-256) comes from SourceForge and is checked, so a damaged or changed download is never used. " +
+                "Sona's install disc (about 9 GB) is being downloaded from sonalinux.com, or if that fails from SourceForge. " +
+                "Its fingerprint (SHA-256) is read over a secure connection and checked, so a damaged or changed download is never used. " +
                 "If the download stops, it carries on where it left off. On a slow connection this takes a long time.",
                 null, null, ShowAccount);
             page.Controls.Add(bar);

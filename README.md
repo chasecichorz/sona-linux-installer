@@ -54,13 +54,12 @@ It is made for blind people first:
    offers to carry that network and its password over
    (`netsh wlan export profile key=clear`, read and deleted at once).
    Time zone, keyboard layout and language are taken from Windows.
-4. **Downloads** Sona's install disc (the same `sona-VERSION-x86_64-linux.iso`
-   as for a USB stick, about 8 GB): the newest one in SourceForge's file
-   list, from SourceForge, or if that fails from paralleledition.xyz
-   (`sona.iso`). The fingerprint (SHA-256) comes only from SourceForge,
-   over HTTPS (the `.sha256` file beside the disc), never from the
-   plain-HTTP mirror. A download that doesn't match is thrown away and the
-   next place is tried. An interrupted download carries on where it
+4. **Downloads** Sona's install disc (`sona.iso`, the same file as for a
+   USB stick, about 9 GB) from sonalinux.com, or if that fails from
+   SourceForge. The fingerprint (SHA-256, the `sona.iso.sha256` file beside
+   the disc) is read over HTTPS only, from sonalinux.com or else from
+   SourceForge. A download that doesn't match is thrown away and the next
+   place is tried. An interrupted download carries on where it
    stopped. The disc is kept in `%ProgramData%\SonaLinuxInstaller`, which
    only administrators can change, and deleted once it is on SONAWIN.
 5. **A spoken summary** of everything that will happen. Nothing has been

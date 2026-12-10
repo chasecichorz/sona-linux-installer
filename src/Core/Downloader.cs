@@ -30,22 +30,29 @@ namespace Sona.Installer
     }
 
     /// <summary>
-    /// Finds and downloads Sona's install disc (the big live disc,
-    /// sona-VERSION-x86_64-linux.iso, about 7.5 GB), checks its SHA-256, and
-    /// carries on where it left off after an interruption.
+    /// Finds and downloads Sona's install disc (the big live disc, sona.iso,
+    /// about 9 GB), checks its SHA-256, and carries on where it left off
+    /// after an interruption.
     ///
-    /// The checksum comes from SourceForge, over HTTPS, and only from there.
-    /// paralleledition.xyz is plain HTTP, so it is used only to download
-    /// from, never for the checksum: a download that doesn't match the
+    /// The disc has the same name, sona.iso, in both its places: Sona's own
+    /// server, sonalinux.com, and SourceForge. Its checksum (sona.iso.sha256)
+    /// is read over HTTPS only, from sonalinux.com, or from SourceForge if
+    /// sonalinux.com can't be reached. A download that doesn't match the
     /// checksum is never used.
     /// </summary>
     public sealed class Downloader
     {
-        public const string SourceForgeRss = "https://sourceforge.net/projects/sona-linux/rss?path=/";
-        public const string SourceForgeFiles = "https://sourceforge.net/projects/sona-linux/files/";
-        public static readonly Source[] Mirrors =
+        public const string FileName = "sona.iso";
+        public static readonly Source[] Places =
         {
-            new Source { Name = "paralleledition.xyz", Url = "http://paralleledition.xyz/sona.iso" },
+            new Source { Name = "sonalinux.com", Url = "https://sonalinux.com/sona.iso" },
+            new Source { Name = "SourceForge", Url = "https://sourceforge.net/projects/sona-linux/files/sona.iso/download" },
+        };
+        /// <summary>Where the checksum is read, in order: (said aloud, address). HTTPS only.</summary>
+        public static readonly string[][] SumPlaces =
+        {
+            new[] { "sonalinux.com", "https://sonalinux.com/sona.iso.sha256" },
+            new[] { "SourceForge", "https://sourceforge.net/projects/sona-linux/files/sona.iso.sha256/download" },
         };
 
         readonly HttpClient http;
@@ -83,56 +90,32 @@ namespace Sona.Installer
             return m.Success ? m.Groups[1].Value.ToLowerInvariant() : null;
         }
 
-        /// <summary>
-        /// The newest install disc in SourceForge's file list (RSS), or null:
-        /// sona-VERSION-x86_64-linux.iso, where VERSION starts with a digit
-        /// (so not Sona Kids' sona-kids-..., nor a .sha256 beside it).
-        /// </summary>
-        public static string NewestImage(string rss)
-        {
-            string best = null;
-            DateTime bestDate = DateTime.MinValue;
-            foreach (Match item in Regex.Matches(rss ?? "", "<item>(.*?)</item>", RegexOptions.Singleline))
-            {
-                var link = Regex.Match(item.Groups[1].Value, "<link>[^<]*/files/(sona-[0-9][^/<]*-x86_64-linux\\.iso)/download</link>");
-                if (!link.Success) continue;
-                var date = Regex.Match(item.Groups[1].Value, "<pubDate>([^<]+)</pubDate>");
-                DateTime when = DateTime.MinValue;
-                if (date.Success)
-                    DateTime.TryParse(date.Groups[1].Value.Replace(" UT", " GMT"), CultureInfo.InvariantCulture,
-                        DateTimeStyles.AdjustToUniversal, out when);
-                if (best == null || when > bestDate) { best = link.Groups[1].Value; bestDate = when; }
-            }
-            return best;
-        }
-
         /// <summary>Works out what to download. Throws with a sentence when nothing can be trusted.</summary>
         public async Task<Release> FindRelease()
         {
-            var release = new Release();
-            try
+            var release = new Release { FileName = FileName };
+            foreach (var place in SumPlaces)
             {
-                string name = NewestImage(await GetText(SourceForgeRss).ConfigureAwait(false));
-                if (name != null)
+                try
                 {
-                    string sum = ParseSum(await GetText(SourceForgeFiles + name + ".sha256/download").ConfigureAwait(false));
+                    string sum = ParseSum(await GetText(place[1]).ConfigureAwait(false));
                     if (sum != null)
                     {
-                        release.FileName = name;
                         release.Sha256 = sum;
-                        release.SumFrom = "SourceForge";
-                        release.Sources.Add(new Source { Name = "SourceForge", Url = SourceForgeFiles + name + "/download" });
+                        release.SumFrom = place[0];
+                        break;
                     }
+                    Log($"{place[0]} did not give the disc's fingerprint.");
+                }
+                catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is OperationCanceledException)
+                {
+                    Log($"{place[0]} could not be reached: " + e.Message);
                 }
             }
-            catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is OperationCanceledException)
-            {
-                Log("SourceForge could not be reached: " + e.Message);
-            }
             if (release.Sha256 == null)
-                throw new InvalidOperationException("The fingerprint (SHA-256) of Sona's install disc could not be found at SourceForge, " +
+                throw new InvalidOperationException("The fingerprint (SHA-256) of Sona's install disc could not be found at sonalinux.com or SourceForge, " +
                     "so nothing was downloaded. Check that this computer is on the internet, and try again.");
-            release.Sources.AddRange(Mirrors);
+            release.Sources.AddRange(Places);
             return release;
         }
 

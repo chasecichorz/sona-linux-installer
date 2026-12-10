@@ -10,7 +10,7 @@ namespace Sona.Installer
 {
     /// <summary>
     /// What the Windows program needs from Sona's install disc (the big
-    /// live disc, about 7.5 GB), and copying it onto the SONAWIN partition.
+    /// live disc, about 9 GB), and copying it onto the SONAWIN partition.
     ///
     /// The disc's folder sona-wininst holds the kernel, an initrd, the boot
     /// loader and boot.json (format 2), which Sona's side of this repository

@@ -24,11 +24,10 @@ into this repository (`nixos/`).
     each below FAT32's limit and a whole number of 4 KiB blocks, and the
     parts joined are the disc's store byte for byte (with zeros at the
     end);
-  - the newest big disc is found in SourceForge's file list (not Sona
-    Kids, not a network installer, not a `.sha256`); paralleledition.xyz is
-    the one mirror;
+  - the disc is sona.iso, from sonalinux.com and then SourceForge, with
+    its checksum read over HTTPS only;
   - SONAWIN's size: 9 GiB for this disc, more for a bigger one; the plan
-    keeps 8 GB on drive C for the download; Sona's own 1 GiB boot
+    keeps 10 GB on drive C for the download; Sona's own 1 GiB boot
     partition is never taken for a leftover SONAWIN;
   - the answers are read and accepted by `nixos/sona_fromwindows.py`.
 - `nixos/test_fromwindows.py`: 39 checks: the answers (refused when
@@ -111,7 +110,7 @@ sentences were lost under the login sound.
 - BitLocker, Secure Boot on, a laptop battery, a 4K-sector disk, a second
   disk, Intel RST.
 - A restart in the middle of a "replace" install (the way back in).
-- The download from SourceForge and paralleledition.xyz: only parsing and
+- The download from sonalinux.com and SourceForge: only parsing and
   a local server. No published disc has the `sona-wininst` folder yet: a
   disc built from Sona with this module has to be published first.
 
