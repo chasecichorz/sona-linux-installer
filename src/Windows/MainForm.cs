@@ -214,7 +214,7 @@ namespace Sona.Installer
         {
             try
             {
-                var p = Tools.PowerShell("@(Get-Partition | Where-Object { $_.GptType -eq '" + DiskPlan.XbootldrType + "' -and $_.Size -eq " + DiskPlan.InstallerBytes + " }).Count", 60).Trim();
+                var p = Tools.PowerShell("@(Get-Partition | Where-Object { $_.GptType -eq '" + DiskPlan.XbootldrType + "' -and $_.Size -ge " + DiskPlan.LeftoverMinBytes + " }).Count", 60).Trim();
                 return p != "0";
             }
             catch (Exception) { return false; }
@@ -438,7 +438,7 @@ namespace Sona.Installer
             if (wifi != null && wifi.Checked)
             {
                 string key = Wifi.Password(session.Pc.WifiSsid, out string why);
-                if (key == null) Announce(why + " Sona's installer will ask for the network itself.");
+                if (key == null) Announce(why + " Sona installs without it; connect to your network in Sona afterwards.");
                 else { c.CarryWifi = true; c.WifiSsid = session.Pc.WifiSsid; c.WifiPassword = key; }
             }
             ShowDownload();
@@ -446,9 +446,10 @@ namespace Sona.Installer
 
         void ShowDownload()
         {
-            NewPage("Downloading Sona's installer",
-                "Sona's network installer (about 1.6 GB) is being downloaded from SourceForge, or if that fails from 95alive.net or paralleledition.xyz. " +
-                "Its fingerprint (SHA-256) is checked, so a damaged or changed download is never used. If the download stops, it carries on where it left off.",
+            NewPage("Downloading Sona's install disc",
+                "Sona's install disc (about 9 GB) is being downloaded from sonalinux.com, or if that fails from SourceForge. " +
+                "Its fingerprint (SHA-256) is read over a secure connection and checked, so a damaged or changed download is never used. " +
+                "If the download stops, it carries on where it left off. On a slow connection this takes a long time.",
                 null, null, ShowAccount);
             page.Controls.Add(bar);
             page.Controls.Add(messages);

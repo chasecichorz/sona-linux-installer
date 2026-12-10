@@ -43,9 +43,9 @@ namespace Sona.Installer
             {
                 if (!string.IsNullOrEmpty(Choices.IsoSha256))
                 {
-                    Say("Checking the installer image's fingerprint.");
+                    Say("Checking the install disc's fingerprint.");
                     if (!await Downloader.Matches(Choices.IsoPath, Choices.IsoSha256, cancel))
-                        throw new InvalidOperationException("The installer image given does not match its fingerprint (SHA-256).");
+                        throw new InvalidOperationException("The install disc given does not match its fingerprint (SHA-256).");
                 }
                 Engine.CheckImage(Choices.IsoPath);
                 return;
@@ -54,17 +54,17 @@ namespace Sona.Installer
             Release release;
             if (!string.IsNullOrEmpty(DownloadUrl))
             {
-                release = new Release { FileName = "sona-netinst.iso", Sha256 = DownloadSha256.ToLowerInvariant(), SumFrom = "the command line" };
+                release = new Release { FileName = "sona.iso", Sha256 = DownloadSha256.ToLowerInvariant(), SumFrom = "the command line" };
                 release.Sources.Add(new Source { Name = "the address given", Url = DownloadUrl });
             }
             else
             {
-                Say("Finding the newest Sona installer.");
+                Say("Finding the newest Sona install disc.");
                 release = await downloader.FindRelease();
             }
-            Log($"Installer image {release.FileName}, SHA-256 {release.Sha256} (from {release.SumFrom}).");
+            Log($"Install disc {release.FileName}, SHA-256 {release.Sha256} (from {release.SumFrom}).");
             State.EnsureFolder();
-            string path = Path.Combine(State.Folder, "sona-netinst.iso");
+            string path = Path.Combine(State.Folder, "sona.iso");
             int lastTenth = -1;
             var used = await downloader.Download(release, path, (done, total, source) =>
             {
@@ -79,11 +79,23 @@ namespace Sona.Installer
                     }
                 }
             }, cancel);
-            Say(used == null ? "The installer was already downloaded, and its fingerprint matches." :
+            Say(used == null ? "The install disc was already downloaded, and its fingerprint matches." :
                 $"Downloaded from {used.Name}. Its fingerprint matches.");
             Choices.IsoPath = path;
             Choices.IsoSha256 = release.Sha256;
             Engine.CheckImage(path);
+        }
+
+        /// <summary>SONAWIN's size: for the downloaded disc when there is one, otherwise the usual size.</summary>
+        public long InstallerBytes()
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(Choices.IsoPath) && File.Exists(Choices.IsoPath))
+                    return DiskPlan.BytesFor(Engine.CheckImage(Choices.IsoPath).Bytes);
+            }
+            catch (Exception) { }
+            return DiskPlan.InstallerBytes;
         }
 
         public Answers MakeAnswers()
@@ -114,30 +126,31 @@ namespace Sona.Installer
         {
             var c = Choices;
             var lines = new List<string>();
-            var plan = DiskPlan.Make(c.Mode, Pc.C, Math.Max(0, Pc.CSizeMin), Pc.Partitions, Pc.DiskSize, (long)c.SonaGB * DiskPlan.GB);
+            long installerBytes = InstallerBytes();
+            var plan = DiskPlan.Make(c.Mode, Pc.C, Math.Max(0, Pc.CSizeMin), Pc.Partitions, Pc.DiskSize, (long)c.SonaGB * DiskPlan.GB, installerBytes);
             if (c.Mode == InstallMode.Alongside)
             {
                 lines.Add($"Sona will be installed next to Windows, on {Pc.DiskDescription}.");
                 lines.Add(plan.Shrink
                     ? $"Drive C will shrink from {plan.OriginalCSize / DiskPlan.GB} GB to {plan.NewCSize / DiskPlan.GB} GB, using Windows' own tools. Your files on it stay as they are."
                     : "Drive C keeps its size: there is free space after it already.");
-                lines.Add($"Sona gets {c.SonaGB} GB, and a 4 GB partition holds Sona's installer until Sona is installed; then Sona gets that space too.");
+                lines.Add($"Sona gets {c.SonaGB} GB, and a {installerBytes / DiskPlan.GiB} GB partition holds Sona's install disc until Sona is installed; at Sona's first start, Sona gets that space too.");
                 lines.Add("Afterwards, each time the computer starts, a boot menu beeps and starts Sona after a few seconds. Windows is in that menu too.");
             }
             else
             {
                 lines.Add($"Sona will REPLACE Windows. Everything on {Pc.DiskDescription} will be erased: Windows, your programs and your files on it.");
                 lines.Add("Other disks and USB drives are not touched.");
-                if (plan.Shrink) lines.Add("First drive C shrinks by 4 GB, to make room for Sona's installer.");
+                if (plan.Shrink) lines.Add($"First drive C shrinks by {(plan.OriginalCSize - plan.NewCSize + DiskPlan.GB / 2) / DiskPlan.GB} GB, to make room for Sona's install disc.");
             }
             lines.Add("Fast Startup will be switched off" + (Pc.BitLocker == BitLockerState.On ? ", and BitLocker paused for the next three restarts." : "."));
-            lines.Add("Sona's installer will be downloaded" + (string.IsNullOrEmpty(c.IsoPath) ? "" : " (done already)") + " and copied onto its partition, and the computer will restart into it once.");
+            lines.Add("Sona's install disc has been downloaded. It will be copied onto its partition, the download on drive C deleted, and the computer will restart into it once.");
             string tz = WindowsMaps.TimeZone(Pc.TimeZoneId);
             lines.Add($"Your Sona account: user name {c.UserName}" + (string.IsNullOrEmpty(c.FullName) ? "" : $" ({c.FullName})") +
                 ", with the password you typed. The computer will be called " + c.HostName + ".");
             if (!string.IsNullOrEmpty(tz)) lines.Add($"Time zone, taken from Windows: {tz.Replace('_', ' ')}.");
-            if (c.CarryWifi) lines.Add($"Sona's installer will connect to the Wi-Fi network {c.WifiSsid} by itself.");
-            lines.Add("Sona's installer talks. It says what it is doing, gives you 30 seconds to press Escape and stop before it changes anything, then installs Sona from the internet. That takes from ten minutes to an hour.");
+            if (c.CarryWifi) lines.Add($"Sona's install disc, and Sona afterwards, will connect to the Wi-Fi network {c.WifiSsid} by themselves.");
+            lines.Add("Sona's install disc starts with its desktop and the Linda screen reader talking. It says what it will do, connects to the internet (a cable, or the Wi-Fi network carried over), gives you 30 seconds to press Escape and stop before it changes anything, then installs Sona from its own partition; only a few small pieces come from the internet. That takes from ten minutes to half an hour.");
             lines.Add("If anything goes wrong before the restart, everything is put back as it was.");
             return lines;
         }

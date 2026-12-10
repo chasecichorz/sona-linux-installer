@@ -111,8 +111,9 @@ namespace Sona.Installer
 
         /// <summary>
         /// The installer partition left from an earlier run: the one the state
-        /// file names, or else a 4 GB XBOOTLDR partition (no other program
-        /// makes one on a Windows computer).
+        /// file names, or else an XBOOTLDR partition of 2 GB or more (no
+        /// other program makes one on a Windows computer; Sona's own boot
+        /// partition next to Windows is 1 GB, and must never be taken for it).
         /// </summary>
         public static PartitionInfo FindInstallerPartition(Computer pc)
         {
@@ -122,7 +123,7 @@ namespace Sona.Installer
                 var p = pc.Partitions.FirstOrDefault(x => x.Offset == state.InstallerOffset);
                 if (p != null) return p;
             }
-            return pc.Partitions.FirstOrDefault(x => x.GptType == DiskPlan.XbootldrType && x.Size == DiskPlan.InstallerBytes);
+            return pc.Partitions.FirstOrDefault(x => x.GptType == DiskPlan.XbootldrType && x.Size >= DiskPlan.LeftoverMinBytes);
         }
     }
 }

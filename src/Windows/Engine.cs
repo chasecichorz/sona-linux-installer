@@ -41,32 +41,7 @@ namespace Sona.Installer
 
         // ----- the installer image -----
 
-        /// <summary>What the Windows program needs from Sona's network installer image.</summary>
-        public sealed class Image
-        {
-            public string Options;          // the kernel's command line
-            public string Version;
-        }
-
-        public static Image CheckImage(string isoPath)
-        {
-            using (var iso = IsoReader.Open(isoPath))
-            {
-                var boot = iso.Find("/sona-wininst/boot.json");
-                if (boot == null)
-                    throw new InvalidOperationException("This Sona installer image is too old to be started from Windows: it has no sona-wininst folder.");
-                var o = Json.Parse(Encoding.UTF8.GetString(iso.ReadAll("/sona-wininst/boot.json")));
-                if (Json.Long(o, "format") != 1 || Json.Str(o, "label") != InstallerLabel)
-                    throw new InvalidOperationException("This Sona installer image was made for a different version of this program.");
-                foreach (string f in new[] { "/sona-wininst/bzImage", "/sona-wininst/initrd", "/sona-wininst/systemd-bootx64.efi", "/nix-store.squashfs" })
-                {
-                    var e = iso.Find(f) ?? throw new InvalidOperationException($"The Sona installer image has no {f}.");
-                    if (e.Size >= 4L * 1024 * 1024 * 1024 - 1)
-                        throw new InvalidOperationException($"{f} is too big for a FAT32 partition.");
-                }
-                return new Image { Options = Json.Str(o, "options") ?? "", Version = Json.Str(o, "version") ?? "" };
-            }
-        }
+        public static DiscImage CheckImage(string isoPath) => DiscImage.Check(isoPath);
 
         // ----- making the changes -----
 
@@ -74,9 +49,10 @@ namespace Sona.Installer
         {
             if (pc.Leftover != null)
                 throw new InvalidOperationException("Sona's installer partition from an earlier run is still on this disk. Restart into it, or remove it first.");
-            var plan = DiskPlan.Make(c.Mode, pc.C, Math.Max(0, pc.CSizeMin), pc.Partitions, pc.DiskSize, c.SonaGB * DiskPlan.GB);
-            if (plan.Problem != null) throw new InvalidOperationException(plan.Problem);
             var image = CheckImage(c.IsoPath);
+            var plan = DiskPlan.Make(c.Mode, pc.C, Math.Max(0, pc.CSizeMin), pc.Partitions, pc.DiskSize, c.SonaGB * DiskPlan.GB,
+                DiskPlan.BytesFor(image.Bytes));
+            if (plan.Problem != null) throw new InvalidOperationException(plan.Problem);
             Firmware.CheckAccess();
 
             var s = new State
@@ -148,9 +124,9 @@ if (-not $p.DriveLetter -or [int][char]$p.DriveLetter -eq 0) {{
                 s.Save();
                 Log($"Startup entry Boot{s.BootEntry:X4} added.");
 
-                Step(30, "Copying Sona's installer onto its partition.");
+                Step(30, "Copying Sona's install disc onto its partition. This takes a few minutes.");
                 string target = letter + ":\\";
-                CopyFromIso(c.IsoPath, target, cancel);
+                CopyFromIso(c.IsoPath, image, target, cancel);
                 string entry = "title Sona installer\nsort-key 0-sona-installer\nlinux /sona-wininst/bzImage\n" +
                                "initrd /sona-wininst/initrd\noptions " + image.Options + "\n";
                 Directory.CreateDirectory(Path.Combine(target, @"loader\entries"));
@@ -176,6 +152,13 @@ if (-not $p.DriveLetter -or [int][char]$p.DriveLetter -eq 0) {{
                     throw new InvalidOperationException("diskpart could not mark the installer's partition: " + r.Output.Trim());
 
                 s.Ready = true; s.Save();
+                // The download is on SONAWIN now, checked: the copy on drive C
+                // (about 9 GB) is no longer needed. A disc the person gave is kept.
+                if (string.Equals(Path.GetDirectoryName(Path.GetFullPath(c.IsoPath)), Path.GetFullPath(State.Folder), StringComparison.OrdinalIgnoreCase))
+                {
+                    try { File.Delete(c.IsoPath); Log("The downloaded disc on drive C was deleted; its copy is on the installer's partition."); }
+                    catch (Exception e) { Log("The downloaded disc could not be deleted: " + e.Message); }
+                }
                 Step(100, "Everything is ready.");
                 return s;
             }
@@ -208,40 +191,20 @@ if (-not $p.DriveLetter -or [int][char]$p.DriveLetter -eq 0) {{
             using (var iso = IsoReader.Open(isoPath)) return iso.ReadAll(path);
         }
 
-        /// <summary>Copies the installer's files, and checks each copy against the image.</summary>
-        void CopyFromIso(string isoPath, string target, CancellationToken cancel)
+        /// <summary>Copies the disc's files onto SONAWIN, the store in parts (DiscImage.CopyTo).</summary>
+        void CopyFromIso(string isoPath, DiscImage image, string target, CancellationToken cancel)
         {
-            string[] files = { "/sona-wininst/bzImage", "/sona-wininst/initrd", "/sona-wininst/boot.json", "/nix-store.squashfs" };
-            using (var iso = IsoReader.Open(isoPath))
+            int lastPercent = -1;
+            image.CopyTo(isoPath, target, (done, total) =>
             {
-                long total = files.Sum(f => iso.Find(f).Size), before = 0;
-                int lastPercent = -1;
-                foreach (string f in files)
+                int percent = 30 + (int)(60 * done / Math.Max(1, total));
+                if (percent != lastPercent)
                 {
-                    var e = iso.Find(f);
-                    string path = Path.Combine(target, f.TrimStart('/').Replace('/', '\\'));
-                    Directory.CreateDirectory(Path.GetDirectoryName(path));
-                    string wanted;
-                    using (var sha = SHA256.Create())
-                    using (var output = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
-                    using (var hashing = new CryptoStream(output, sha, CryptoStreamMode.Write))
-                    {
-                        long start = before;
-                        iso.Copy(e, hashing, done =>
-                        {
-                            cancel.ThrowIfCancellationRequested();
-                            int percent = 30 + (int)(60 * (start + done) / Math.Max(1, total));
-                            if (percent != lastPercent) { lastPercent = percent; Progress(percent); }
-                        });
-                        hashing.FlushFinalBlock();
-                        wanted = Hex(sha.Hash);
-                    }
-                    before += e.Size;
-                    string got = Downloader.Sha256File(path, cancel);
-                    if (got != wanted) throw new IOException($"The copy of {f} on the installer's partition is not the same as in the image.");
-                    Log($"Copied and checked {f} ({e.Size / (1024 * 1024)} MB).");
+                    lastPercent = percent;
+                    Progress(percent);
+                    if (percent % 10 == 0) Say($"Copied {(percent - 30) * 100 / 60} percent.");
                 }
-            }
+            }, Log, cancel);
         }
 
         static string Hex(byte[] bytes)

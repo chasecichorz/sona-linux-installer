@@ -46,6 +46,8 @@ namespace Sona.Installer
         public bool HasBattery, OnBattery;
         public int BatteryPercent = -1;
         public long MemoryBytes;
+        public long CFreeBytes = -1;             // free on drive C, for the download
+        public bool ImageDownloaded;            // a whole download is there from before
         public bool Online;
         public string WifiSsid = "";
         public string TimeZoneId = "", Keyboard = "", Culture = "";
@@ -164,6 +166,14 @@ $s = Invoke-CimMethod -InputObject $v -MethodName GetConversionStatus
             if (GlobalMemoryStatusEx(memory)) pc.MemoryBytes = (long)memory.TotalPhys;
             say?.Invoke("Looking for the internet.");
             pc.Online = Online();
+            try { pc.CFreeBytes = new DriveInfo(Environment.GetEnvironmentVariable("SystemDrive") ?? "C:").AvailableFreeSpace; }
+            catch (Exception) { pc.CFreeBytes = -1; }
+            try
+            {
+                var have = new FileInfo(Path.Combine(State.Folder, "sona.iso"));
+                pc.ImageDownloaded = have.Exists && have.Length > 1_000_000_000;
+            }
+            catch (Exception) { }
             pc.WifiSsid = Wifi.ConnectedSsid();
             pc.TimeZoneId = TimeZoneInfo.Local.Id;
             pc.Culture = CultureInfo.CurrentCulture.Name;
@@ -248,7 +258,7 @@ $s = Invoke-CimMethod -InputObject $v -MethodName GetConversionStatus
 
             long gb = (pc.MemoryBytes + 512L * 1024 * 1024) / DiskPlan.GiB;
             if (pc.MemoryBytes > 0 && pc.MemoryBytes < 3_500_000_000)
-                Add("memory", CheckState.Blocker, $"This computer has {gb} GB of memory. Sona's installer copies itself into memory and needs at least 4 GB.");
+                Add("memory", CheckState.Blocker, $"This computer has {gb} GB of memory. Sona's install disc runs its desktop while it installs, and needs at least 4 GB.");
             else if (pc.MemoryBytes > 0 && pc.MemoryBytes < 6_000_000_000)
                 Add("memory", CheckState.Warning, $"This computer has {gb} GB of memory. That is enough, but installing will be slow.");
             else if (pc.MemoryBytes > 0)
@@ -256,7 +266,12 @@ $s = Invoke-CimMethod -InputObject $v -MethodName GetConversionStatus
 
             Add("internet", pc.Online ? CheckState.Good : CheckState.Blocker, pc.Online
                 ? "The internet is reachable."
-                : "The internet can't be reached. Sona is downloaded, and installs from the internet, so connect first, then check again.");
+                : "The internet can't be reached. Sona's install disc (about 8 GB) is downloaded first, and installing it needs the internet too for a few small pieces, so connect, then check again.");
+            if (pc.CFreeBytes >= 0 && !pc.ImageDownloaded)
+                Add("download", pc.CFreeBytes >= DiskPlan.ImageReserve + DiskPlan.GB ? CheckState.Good : CheckState.Blocker,
+                    pc.CFreeBytes >= DiskPlan.ImageReserve + DiskPlan.GB
+                    ? $"Drive C has room for the download ({pc.CFreeBytes / DiskPlan.GB} GB free; the disc needs about 8, and is deleted again once it is on its own partition)."
+                    : $"Drive C has only {pc.CFreeBytes / DiskPlan.GB} GB free. Sona's install disc needs about 9 GB there while it is downloaded. Free some space (or empty the Recycle Bin) and check again.");
 
             if (pc.BusType == "RAID")
                 Add("raid", CheckState.Warning, "Windows' disk is behind a RAID controller (Intel RST, often). Linux may not see the disk in that mode. " +
@@ -269,7 +284,7 @@ $s = Invoke-CimMethod -InputObject $v -MethodName GetConversionStatus
 
         public static bool Online()
         {
-            foreach (string url in new[] { "https://sourceforge.net/", "https://github.com/" })
+            foreach (string url in new[] { "https://sonalinux.com/", "https://sourceforge.net/", "https://github.com/" })
             {
                 try
                 {
