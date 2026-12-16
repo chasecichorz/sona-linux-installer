@@ -198,9 +198,10 @@ namespace Sona.Installer.Tests
             Ok(Downloader.ParseSum("<!DOCTYPE html><html>") == null, "download: a web page is not a checksum");
             Ok(Downloader.ParseSum(new string('a', 64) + "  sona-26.11.20261203.dd3cfca-x86_64-linux.iso\n") == new string('a', 64), "download: checksum file read");
             Ok(Downloader.FileName == "sona.iso", "download: the disc is sona.iso");
-            Ok(Downloader.Places.Length == 2 && Downloader.Places[0].Url == "https://sonalinux.com/sona.iso"
-               && Downloader.Places[1].Url == "https://sourceforge.net/projects/sona-linux/files/sona.iso/download",
-               "download: from sonalinux.com, then SourceForge");
+            Ok(Downloader.Places.Length == 1 && Downloader.Places[0].Url == "https://sonalinux.com/sona.iso",
+               "download: from sonalinux.com only");
+            Ok(Downloader.SumPlaces.Length == 1 && Downloader.SumPlaces[0][1] == "https://sonalinux.com/sona.iso.sha256",
+               "download: the checksum from sonalinux.com only");
             Ok(Array.TrueForAll(Downloader.SumPlaces, p => p[1].StartsWith("https://")), "download: the checksum is read over HTTPS only");
 
             // A small web server that breaks the connection half way the first time, to test carrying on.

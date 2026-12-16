@@ -15,7 +15,7 @@ namespace Sona.Installer
     /// <summary>One place the installer image can be downloaded from.</summary>
     public sealed class Source
     {
-        public string Name;   // said aloud: "SourceForge"
+        public string Name;   // said aloud: "sonalinux.com"
         public string Url;
         public override string ToString() => Name;
     }
@@ -34,11 +34,9 @@ namespace Sona.Installer
     /// about 9 GB), checks its SHA-256, and carries on where it left off
     /// after an interruption.
     ///
-    /// The disc has the same name, sona.iso, in both its places: Sona's own
-    /// server, sonalinux.com, and SourceForge. Its checksum (sona.iso.sha256)
-    /// is read over HTTPS only, from sonalinux.com, or from SourceForge if
-    /// sonalinux.com can't be reached. A download that doesn't match the
-    /// checksum is never used.
+    /// The disc, sona.iso, comes from Sona's own server, sonalinux.com.
+    /// Its checksum (sona.iso.sha256) is read from there over HTTPS only.
+    /// A download that doesn't match the checksum is never used.
     /// </summary>
     public sealed class Downloader
     {
@@ -46,13 +44,11 @@ namespace Sona.Installer
         public static readonly Source[] Places =
         {
             new Source { Name = "sonalinux.com", Url = "https://sonalinux.com/sona.iso" },
-            new Source { Name = "SourceForge", Url = "https://sourceforge.net/projects/sona-linux/files/sona.iso/download" },
         };
         /// <summary>Where the checksum is read, in order: (said aloud, address). HTTPS only.</summary>
         public static readonly string[][] SumPlaces =
         {
             new[] { "sonalinux.com", "https://sonalinux.com/sona.iso.sha256" },
-            new[] { "SourceForge", "https://sourceforge.net/projects/sona-linux/files/sona.iso.sha256/download" },
         };
 
         readonly HttpClient http;
@@ -113,7 +109,7 @@ namespace Sona.Installer
                 }
             }
             if (release.Sha256 == null)
-                throw new InvalidOperationException("The fingerprint (SHA-256) of Sona's install disc could not be found at sonalinux.com or SourceForge, " +
+                throw new InvalidOperationException("The fingerprint (SHA-256) of Sona's install disc could not be read from sonalinux.com, " +
                     "so nothing was downloaded. Check that this computer is on the internet, and try again.");
             release.Sources.AddRange(Places);
             return release;
@@ -158,7 +154,7 @@ namespace Sona.Installer
                     }
                 }
             }
-            throw new InvalidOperationException("Sona's install disc could not be downloaded from any of its places. " +
+            throw new InvalidOperationException("Sona's install disc could not be downloaded from sonalinux.com. " +
                 (last != null ? "The last problem was: " + last.Message : ""));
         }
 
