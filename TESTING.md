@@ -24,7 +24,7 @@ into this repository (`nixos/`).
     each below FAT32's limit and a whole number of 4 KiB blocks, and the
     parts joined are the disc's store byte for byte (with zeros at the
     end);
-  - the disc is sona.iso, from sonalinux.com and then SourceForge, with
+  - the disc is sona.iso, from sonalinux.com only, with
     its checksum read over HTTPS only;
   - SONAWIN's size: 9 GiB for this disc, more for a bigger one; the plan
     keeps 10 GB on drive C for the download; Sona's own 1 GiB boot
@@ -110,7 +110,7 @@ sentences were lost under the login sound.
 - BitLocker, Secure Boot on, a laptop battery, a 4K-sector disk, a second
   disk, Intel RST.
 - A restart in the middle of a "replace" install (the way back in).
-- The download from sonalinux.com and SourceForge: only parsing and
+- The download from sonalinux.com: only parsing and
   a local server. No published disc has the `sona-wininst` folder yet: a
   disc built from Sona with this module has to be published first.
 
@@ -230,7 +230,7 @@ downloading Sona's installer image (1.7 GB) from a web server on the host.
 - **No screen reader was run.** The window was only examined through UI
   Automation. NVDA, Narrator and JAWS have not read it. The program's own
   voice (SAPI) was not heard: the test machine had no voice output.
-- The download from SourceForge and the mirrors: only
+- The download from sonalinux.com: only
   the parsing and a local server were tested. The current published image
   can't be used: it has no `sona-wininst` folder (see below).
 - BitLocker (the test machine had no TPM), Secure Boot on (only the check's
