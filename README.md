@@ -1,9 +1,5 @@
 # Sona Linux Installer
 
-> **Not available right now.** This installer does not work at the moment,
-> so its download has been taken down. To install Sona, download the
-> install disc from https://sonalinux.com and write it to a USB stick.
-
 A Windows program that installs [Sona](https://github.com/chasecichorz/Sona),
 the Linux made for blind people, from inside a running Windows 10 or 11,
 with no USB stick. Sona can go **next to Windows** (a boot menu offers both
