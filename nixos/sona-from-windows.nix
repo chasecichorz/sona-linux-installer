@@ -21,7 +21,7 @@
 # Started from Windows, the system is the live disc as always (the Sona
 # desktop, Linda talking) with three differences:
 #   1. Its store comes from SONAWIN, not from a DVD or USB stick. The
-#      store (nix-store.squashfs) is about 7 GB, more than a FAT32 file can
+#      store (nix-store.squashfs) can be more than a FAT32 file can
 #      hold (4 GB), so the Windows program splits it into parts
 #      (nix-store.squashfs.000, .001, ...). The initrd joins them again
 #      with the kernel's device mapper (a "linear" device: no copy, no

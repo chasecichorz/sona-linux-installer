@@ -9,7 +9,7 @@ namespace Sona.Installer
     /// Reads files out of an ISO 9660 image (a CD or DVD image), by their
     /// long names: Joliet's when the image has them, otherwise Rock Ridge's,
     /// otherwise the plain ISO names. Enough for Sona's install disc, which
-    /// xorriso makes. A file of 4 GB or more (the disc's store, about 7 GB)
+    /// xorriso makes. A file of 4 GB or more (the disc's store, when it is that big)
     /// is written as several pieces ("extents") one after another in the
     /// directory, each but the last marked "multi-extent"; they are read as
     /// one file. Mounting the image in Windows would do

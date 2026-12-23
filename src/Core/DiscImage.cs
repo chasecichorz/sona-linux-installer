@@ -9,13 +9,13 @@ using System.Threading;
 namespace Sona.Installer
 {
     /// <summary>
-    /// What the Windows program needs from Sona's install disc (the big
-    /// live disc, about 9 GB), and copying it onto the SONAWIN partition.
+    /// What the Windows program needs from Sona's install disc (the live
+    /// disc, about 5 GB), and copying it onto the SONAWIN partition.
     ///
     /// The disc's folder sona-wininst holds the kernel, an initrd, the boot
     /// loader and boot.json (format 2), which Sona's side of this repository
     /// puts there (nixos/sona-from-windows.nix). The disc's store,
-    /// nix-store.squashfs, is about 7 GB: more than one FAT32 file can hold
+    /// nix-store.squashfs, can be more than one FAT32 file can hold
     /// (4 GiB less one byte). So it is written onto SONAWIN in parts of 2 GiB
     /// (nix-store.squashfs.000, .001, ...), as boot.json says, and Sona's
     /// start joins them again without copying anything into memory.

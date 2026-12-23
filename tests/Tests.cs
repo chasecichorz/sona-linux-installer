@@ -132,8 +132,8 @@ namespace Sona.Installer.Tests
             Ok(most.NewCSize >= cMin + DiskPlan.WindowsReserve + DiskPlan.ImageReserve, "plan: Windows keeps its reserve, and room for the download");
             var replace = DiskPlan.Make(InstallMode.Replace, c, cMin, parts, disk, 0);
             Ok(replace.Problem == null && replace.InstallerOffset + replace.InstallerSize <= rec.Offset, "plan: replace puts the installer before recovery");
-            Ok(c.Size - replace.NewCSize <= DiskPlan.InstallerBytes + 2 * DiskPlan.MiB, "plan: replace shrinks C by about 9 GB only");
-            Ok(DiskPlan.BytesFor(8_300_000_000) == DiskPlan.InstallerBytes, "plan: an 8.3 GB disc fits the usual 9 GiB");
+            Ok(c.Size - replace.NewCSize <= DiskPlan.InstallerBytes + 2 * DiskPlan.MiB, "plan: replace shrinks C by about 6 GB only");
+            Ok(DiskPlan.BytesFor(4_900_000_000) == DiskPlan.InstallerBytes, "plan: a 4.9 GB disc fits the usual 6 GiB");
             long bigger = DiskPlan.BytesFor(10L * DiskPlan.GiB);
             Ok(bigger >= 10L * DiskPlan.GiB + 512 * DiskPlan.MiB && bigger % DiskPlan.MiB == 0, "plan: a bigger disc gets a bigger partition");
             var big = DiskPlan.Make(InstallMode.Alongside, c, cMin, parts, disk, 80 * DiskPlan.GB, bigger);
