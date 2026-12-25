@@ -30,7 +30,7 @@ into this repository (`nixos/`).
     keeps 10 GB on drive C for the download; Sona's own 1 GiB boot
     partition is never taken for a leftover SONAWIN;
   - the answers are read and accepted by `nixos/sona_fromwindows.py`.
-- `nixos/test_fromwindows.py`: 46 checks: the answers (refused when
+- `nixos/test_fromwindows.py`: 50 checks: the answers (refused when
   damaged or odd), the disk plans on made-up partition tables, the
   `configuration.nix` written for the new computer parses as Nix (and still
   does once the first-start lines have taken themselves out), the

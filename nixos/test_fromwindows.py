@@ -69,6 +69,10 @@ odd = sfw.check_answers(odd)
 check("odd extras fall back to safe values",
       (odd["keymap"], odd["timezone"], odd["locale"], odd["hostname"], odd["cancel_seconds"])
       == ("us", "", "en_US.UTF-8", "sona", 300), repr(odd))
+for typed, taken in ("Family: Smith", "Family Smith"), (" Ann\n\tLee ", "Ann Lee"), (":", ""), (None, ""):
+    odd = copy.deepcopy(GOOD)
+    odd["full_name"] = typed
+    check(f"the full name {typed!r} is written as NixOS takes it", sfw.check_answers(odd)["full_name"] == taken)
 
 # The checksum file.
 with tempfile.TemporaryDirectory() as d:

@@ -309,8 +309,9 @@ def check_answers(a):
         a["timezone"] = ""
     if not LOCALE_RE.match(a.get("locale") or ""):
         a["locale"] = "en_US.UTF-8"
+    # NixOS takes no colon in a full name, and no new line.
     full = a.get("full_name")
-    a["full_name"] = full if isinstance(full, str) else ""
+    a["full_name"] = " ".join(full.replace(":", " ").split()) if isinstance(full, str) else ""
     wifi = a.get("wifi")
     if wifi is not None and not (isinstance(wifi, dict) and isinstance(wifi.get("ssid"), str)
                                  and wifi.get("ssid")):
@@ -338,7 +339,7 @@ def describe(a, size_text=""):
                  "chose in Windows.")
     if a.get("timezone"):
         lines.append(f"Time zone: {a['timezone'].replace('_', ' ')}.")
-    lines.append("Sona is installed from this partition. Only a few small pieces come from "
+    lines.append("Sona is installed from this partition. What is newer by now comes from "
                  "the internet, so the computer must be online.")
     return lines
 
