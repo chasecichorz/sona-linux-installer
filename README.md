@@ -20,8 +20,8 @@ It is made for blind people first:
 - After the restart, Sona's install disc starts as it does from a USB
   stick: the Sona desktop with the Linda screen reader talking. It says
   what it is going to do, and gives 30 seconds to press Escape and stop
-  before it changes anything. Then it installs by itself, with no
-  internet needed.
+  before it changes anything. Then it installs by itself, over the
+  internet.
 
 ## What it does, step by step
 
@@ -147,18 +147,21 @@ Then the disc:
   installer's boot loader and a startup entry on the new EFI partition, so
   a restart before the end starts the installer again instead of nothing.
   SONAWIN is never touched: Sona's partition ends where SONAWIN starts.
-- It installs Sona with `nixos-install` from the disc's own store, the way
-  the Calamares installer on the same disc does: the new computer's
-  `flake.nix` and `flake.lock` point at the copies of Sona and its inputs
-  on the disc (every input is locked as a `path:` to its copy, keeping
-  GitHub as where it comes from, because Nix 2.35 would download an input
-  locked to GitHub again even with its copy in the store). Nearly every
-  part Sona is made of is on the disc, but **the internet is still
-  needed**: Linda's build fetches its eSpeak source with `builtins.fetchTree`
-  while Nix works out the system, and that can't come from the disc. So the
-  disc connects first (a cable, or the Wi-Fi network carried over from
-  Windows) and stops, with nothing changed, if the internet can't be
-  reached.
+- It installs Sona with `sona-nixos-install`, the way the Calamares
+  installer on the same disc does: the newest weekly Sona with the newest
+  apps, however old the disc is, or the disc's own Sona when the newest
+  can't be had. (A disc from before December 25, 2026 has only
+  `nixos-install`, and installs its own Sona.) The new computer's
+  `flake.nix` and `flake.lock` first point at the copies of Sona and its
+  inputs on the disc (every input is locked as a `path:` to its copy,
+  keeping GitHub as where it comes from, because Nix 2.35 would download an
+  input locked to GitHub again even with its copy in the store). What the
+  disc has comes from it, but it does not have all of Sona, so **the
+  internet is needed**: the disc connects first (a cable, or the Wi-Fi
+  network carried over from Windows) and stops, with nothing changed, if
+  the internet can't be reached.
+- While it installs, it says how far it is, every ten percent, and once a
+  minute that it is still working when there is nothing else to say.
 - Afterwards, in both modes: the Wi-Fi network carried over from Windows
   is set up for Sona, the boot loader copy and the temporary startup entry
   go, SONAWIN stops being a boot partition, and the answers are
