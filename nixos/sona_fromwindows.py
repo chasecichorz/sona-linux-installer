@@ -127,9 +127,10 @@ def out(cmd, default=""):
 
 
 def last_lines(count=6):
+    """The newest lines that the tools wrote (not those for this program)."""
     try:
         with open(LOG, errors="replace") as log:
-            lines = [line.strip() for line in log if line.strip()]
+            lines = [line.strip() for line in log if line.strip() and not line.startswith("SONA-")]
     except OSError:
         return []
     return [line[:200] for line in lines[-count:]]
@@ -625,7 +626,7 @@ def config_text(a, boot, extras="", tidy=True):
   imports = [ ./hardware-configuration.nix ];
 
   # ===== Sona =====
-  # Sona itself comes from github:chasecichorz/Sona (see flake.nix), so
+  # Sona itself comes from github:sona-linux/Sona (see flake.nix), so
   # Update everything in Sona Manager brings new Sona features too.
 {extras}
 {boot}
@@ -715,7 +716,7 @@ def write_config(a, mnt, boot):
 # ---------- installing ----------
 
 def online():
-    """Whether the internet can be reached (it isn't needed)."""
+    """Whether the internet can be reached."""
     import socket
     try:
         socket.create_connection(("cache.nixos.org", 443), timeout=5).close()
@@ -794,17 +795,19 @@ def install_command(mnt, is_online):
            "--no-root-passwd", "--root", mnt,
            "--option", "build-dir", "/nix/var/nix/builds",
            "--option", "connect-timeout", "5"]
-    if not is_online:
-        # Everything is on this partition: only this system's own store
-        # (which nixos-install calls "auto") is asked for the parts.
-        # Otherwise Nix would ask the internet about each part first.
+    if not newest and not is_online:
+        # The disc's own Sona: only this system's store (which nixos-install
+        # calls "auto") is asked for the parts. Otherwise Nix would ask the
+        # internet about each part first. Never for the newest Sona: its
+        # parts are not on the disc, and when the internet is back a moment
+        # later, Nix would build all of them from their sources.
         cmd += ["--option", "substituters", "auto?trusted=1"]
     return cmd + ["--flake", mnt + "/etc/nixos#sona"]
 
 
 def install(mnt):
-    say("Installing Sona. This takes from ten minutes to half an hour. How far it is will "
-        "be said as it goes.")
+    say("Installing Sona. This takes from ten minutes to half an hour, longer on a slow "
+        "connection. How far it is will be said as it goes.")
     cmd = install_command(mnt, online())
     total = closure_bytes()
     base = used_bytes(mnt)
@@ -1032,10 +1035,9 @@ def keep_a_way_back(a, dev, espp):
          "-l", "\\" + LOADER_DIR.replace("/", "\\") + "\\BOOTX64.EFI"], check=False)
 
 
-def give_up(why):
+def give_up(why, lines):
     set_state("failed")
     say(why + " The installer has stopped.")
-    lines = last_lines()
     if lines:
         print("The last messages were:\n  " + "\n  ".join(lines), flush=True)
         with open(SAID, "a") as f:
@@ -1045,6 +1047,7 @@ def give_up(why):
 
 
 def failed(a, dev, why):
+    lines = last_lines()        # the reason, before the tools below write more
     run(["umount", "-R", "/mnt"], check=False)
     if a["mode"] == "alongside":
         try:
@@ -1063,7 +1066,7 @@ def failed(a, dev, why):
     else:
         why += (" Windows has already been erased. When the computer restarts, this "
                 "installer starts again and tries once more.")
-    give_up(why)
+    give_up(why, lines)
 
 
 def partuuid(node):

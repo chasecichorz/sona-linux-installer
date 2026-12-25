@@ -30,13 +30,14 @@ into this repository (`nixos/`).
     keeps 10 GB on drive C for the download; Sona's own 1 GiB boot
     partition is never taken for a leftover SONAWIN;
   - the answers are read and accepted by `nixos/sona_fromwindows.py`.
-- `nixos/test_fromwindows.py`: 50 checks: the answers (refused when
+- `nixos/test_fromwindows.py`: 53 checks: the answers (refused when
   damaged or odd), the disk plans on made-up partition tables, the
   `configuration.nix` written for the new computer parses as Nix (and still
   does once the first-start lines have taken themselves out), the
   first-start script parses as shell, the `nixos-install` command line,
-  the new computer's `flake.lock` locked to the disc's copies, and, with a
-  stand-in for `sona-nixos-install`, what is said while Sona is installed.
+  the new computer's `flake.lock` locked to the disc's copies, and, with
+  stand-ins for `sona-nixos-install` and the disk tools, what is said while
+  Sona is installed, and the reason that is shown when that fails.
 - In Sona (branch windows-installer-big-disc, with this branch as its
   input): the programs, hardware and installer checks pass; the installed
   system and the disc evaluate; the disc builds.

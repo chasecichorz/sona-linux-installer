@@ -25,7 +25,7 @@
     in
     {
       # Sona's side: the NixOS module Sona's live disc imports (iso.nix in
-      # github:chasecichorz/Sona), so that the disc can be started from
+      # github:sona-linux/Sona), so that the disc can be started from
       # Windows and install Sona by itself. nixos/sona-from-windows.nix
       # says how. Sona takes it as a flake input, with
       # inputs.nixpkgs.follows = "nixpkgs", so no second NixOS comes along.

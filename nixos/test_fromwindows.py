@@ -5,15 +5,18 @@
 # configuration.nix written for the new computer must be Nix that parses,
 # with a first-start script that is shell that parses.
 
+import contextlib
 import copy
 import sys as _sys
 _sys.dont_write_bytecode = True
 import importlib.util
+import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import types
 
 folder = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("sfw", os.path.join(folder, "sona_fromwindows.py"))
@@ -157,12 +160,15 @@ check("Wi-Fi from Windows becomes a NetworkManager connection", "ssid=Home" in w
 w = sfw.wifi_connection({"ssid": "Cafe", "password": ""})
 check("an open Wi-Fi network has no password section", "wifi-security" not in w)
 
+def options(cmd):
+    return [cmd[i + 1:i + 3] for i, w in enumerate(cmd) if w == "--option"]
+
+
 for net in (True, False):
     cmd = sfw.install_command("/mnt", net)
-    pairs = [cmd[i + 1:i + 3] for i, w in enumerate(cmd) if w == "--option"]
     check(f"nixos-install's options are whole pairs (online={net})",
-          all(len(p) == 2 and not p[0].startswith("-") and not p[1].startswith("--") for p in pairs)
-          and cmd[-2:] == ["--flake", "/mnt/etc/nixos#sona"] and (["substituters", "auto?trusted=1"] in pairs) != net, repr(cmd))
+          all(len(p) == 2 and not p[0].startswith("-") and not p[1].startswith("--") for p in options(cmd))
+          and cmd[-2:] == ["--flake", "/mnt/etc/nixos#sona"], repr(cmd))
 
 # The install itself, with a stand-in for Sona's own sona-nixos-install that
 # fails with the newest Sona and begins again with the disc's.
@@ -184,8 +190,9 @@ if os.environ["TELLS"] == "yes":
     tell("SONA-SAY: Last words.")
 else:
     tell("copying path '/nix/store/x'")
-    with open(os.environ["FILLED"], "w") as f:
+    with open(os.environ["FILLED"] + ".new", "w") as f:
         f.write("333")
+    os.replace(f.name, os.environ["FILLED"])
     time.sleep(0.4)
 sys.exit(int(os.environ["ENDS"]))
 """
@@ -195,6 +202,9 @@ with tempfile.TemporaryDirectory() as d:
     cmd = sfw.install_command("/mnt", True)
     check("a disc without sona-nixos-install uses nixos-install, as before",
           cmd[:3] == ["nixos-install", "--no-root-passwd", "--root"] and "--log-format" not in cmd, repr(cmd))
+    own_store = ["substituters", "auto?trusted=1"]
+    check("which asks only the disc's own store when there is no internet",
+          own_store not in options(cmd) and own_store in options(sfw.install_command("/mnt", False)))
     tool, filled = os.path.join(d, "sona-nixos-install"), os.path.join(d, "filled")
     with open(tool, "w") as f:
         f.write(STAND_IN)
@@ -202,6 +212,7 @@ with tempfile.TemporaryDirectory() as d:
     cmd = sfw.install_command("/mnt", True)
     check("a disc that has it uses it, and asks it how far it is",
           cmd[:3] == [tool, "--log-format", "internal-json"] and cmd[-2:] == ["--flake", "/mnt/etc/nixos#sona"], repr(cmd))
+    check("and never keeps it from the internet, where the newest Sona is", sfw.install_command("/mnt", False) == cmd)
     os.environ["PATH"] = path_before
     real = {name: getattr(sfw, name) for name in
             ("LOG", "say", "online", "closure_bytes", "used_bytes", "install_command", "STEP_SECONDS", "QUIET_SECONDS")}
@@ -227,14 +238,45 @@ check("what sona-nixos-install has to say is said, and the percentages begin aga
       [t for t in results[0][1] if not t.startswith("Still")] == [
           "A newer Sona is out.", "Installing Sona, 10 percent.", "Installing Sona, 40 percent.",
           "The newest could not be installed.", "Installing Sona, 20 percent.", "Last words."], results[0][1])
-check("on an older disc, how far it is goes by what is on the new disk", results[2][1] == ["Installing Sona, 30 percent."],
-      results[2][1])
+check("on an older disc, how far it is goes by what is on the new disk",
+      [t for t in results[2][1] if not t.startswith("Still")] == ["Installing Sona, 30 percent."], results[2][1])
 check("everything it printed is in the log", log.count("copying path") == 3 and log.count("SONA-AGAIN") == 2)
+
+# A failed installation next to Windows: the tools that put the disk back
+# write more into the log, and the reason has to be shown all the same.
+with tempfile.TemporaryDirectory() as d:
+    real = {name: getattr(sfw, name) for name in ("LOG", "SAID", "STATE", "say", "table", "out", "subprocess")}
+    ran, sfw.say = [], lambda text="": None
+
+    def stand_in(cmd, stdout=None, **how):
+        ran.append(cmd[0])
+        stdout.write(b"The operation has completed successfully.\n" * 9)
+        stdout.flush()
+        return subprocess.CompletedProcess(cmd, 0)
+    sfw.LOG, sfw.SAID, sfw.STATE = (os.path.join(d, name) for name in ("log", "said", "state"))
+    sfw.table = lambda dev: {"partitions": [{"number": 5, "name": sfw.BOOT_NAME}, {"number": 6, "name": sfw.ROOT_NAME}]}
+    sfw.subprocess = types.SimpleNamespace(run=stand_in, STDOUT=subprocess.STDOUT,
+                                           CalledProcessError=subprocess.CalledProcessError)
+    with open(sfw.LOG, "w") as f:
+        f.write("SONA-DONE 0.311\nerror: writing to file: No space left on device\nSONA-DONE 0.312\n" + "SONA-SAY: x\n" * 6)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            sfw.failed({"mode": "alongside"}, "/dev/none", "Sona could not be installed.")
+        ended = None
+    except SystemExit as end:
+        ended = end.code
+    with open(sfw.SAID) as f:
+        shown = f.read()
+    for name, value in real.items():
+        setattr(sfw, name, value)
+check("when it fails, the disk is put back and the reason is shown, not what put it back",
+      ended == 1 and "sgdisk" in ran and "error: writing to file: No space left on device" in shown
+      and "operation" not in shown and "SONA-" not in shown, (ended, ran, shown))
 
 LOCK = {"version": 7, "root": "root", "nodes": {
     "root": {"inputs": {"sona": "sona"}},
     "sona": {"locked": {"type": "path", "path": "/nix/store/aaa-source", "narHash": "sha256-A"},
-             "original": {"type": "github", "owner": "chasecichorz", "repo": "Sona"}, "inputs": {"nixpkgs": "nixpkgs"}},
+             "original": {"type": "github", "owner": "sona-linux", "repo": "Sona"}, "inputs": {"nixpkgs": "nixpkgs"}},
     "nixpkgs": {"locked": {"type": "github", "owner": "NixOS", "repo": "nixpkgs", "rev": "dd3c", "lastModified": 5,
                            "narHash": "sha256-N"}, "original": {"type": "github", "owner": "NixOS", "repo": "nixpkgs"}},
     "gone": {"locked": {"type": "github", "owner": "x", "repo": "y", "rev": "1", "narHash": "sha256-G"},

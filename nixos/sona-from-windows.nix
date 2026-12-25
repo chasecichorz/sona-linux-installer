@@ -3,7 +3,7 @@
 # The Windows program (this repository's src folder) puts the files of
 # Sona's big install disc on a FAT32 partition labelled SONAWIN, writes the
 # answers to its questions there, and restarts into it once. This module,
-# imported by Sona's live disc (iso.nix in github:chasecichorz/Sona), puts
+# imported by Sona's live disc (iso.nix in github:sona-linux/Sona), puts
 # on the disc what the Windows program needs, and makes the disc install
 # Sona by itself when it was started that way.
 #
@@ -260,6 +260,9 @@ in
             "--hardware" "${cfg.hardwareScript}"
           ]);
           Restart = "no";
+          # When the memory runs out and Linux ends Nix, this goes on: it
+          # says that the installation failed, and puts the disk back.
+          OOMPolicy = "continue";
         };
       };
     })

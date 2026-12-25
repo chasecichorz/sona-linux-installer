@@ -1,6 +1,6 @@
 # Sona Linux Installer
 
-A Windows program that installs [Sona](https://github.com/chasecichorz/Sona),
+A Windows program that installs [Sona](https://github.com/sona-linux/Sona),
 the Linux made for blind people, from inside a running Windows 10 or 11,
 with no USB stick. Sona can go **next to Windows** (a boot menu offers both
 each time the computer starts) or **replace Windows** completely.

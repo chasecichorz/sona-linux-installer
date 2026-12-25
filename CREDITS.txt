@@ -39,7 +39,7 @@ What came from hop:
   (tools/vm/autounattend.xml in hop), adapted.
 
 Sona's installer side (what runs after the restart) is part of Sona:
-https://github.com/chasecichorz/Sona (installer/sona_fromwindows.py and
+https://github.com/sona-linux/Sona (installer/sona_fromwindows.py and
 netinst.nix).
 
 The boot loader put on the EFI partition is systemd-boot, from systemd
