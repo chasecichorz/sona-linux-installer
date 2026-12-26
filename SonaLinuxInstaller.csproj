@@ -17,7 +17,7 @@
     <Authors>Chase Cichorz</Authors>
     <Description>Installs Sona, the Linux for blind people, from Windows, without a USB stick</Description>
     <Copyright>Copyright 2026 the Sona project. GPL-3.0.</Copyright>
-    <RepositoryUrl>https://github.com/chasecichorz/sona-linux-installer</RepositoryUrl>
+    <RepositoryUrl>https://github.com/sona-linux/sona-linux-installer</RepositoryUrl>
     <DebugType>none</DebugType>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>

@@ -24,13 +24,12 @@
 #        Sona. SONAWIN keeps a startup entry until Sona is installed, so
 #        that if the install fails the computer starts this again rather
 #        than nothing at all.
-#   4. nixos-install from the disc's own store, as Calamares does on the
-#      same disc. Nearly everything comes from SONAWIN; a few small pieces
-#      still come from the internet (Linda's build fetches its eSpeak
-#      source while Nix works out the system, and Nix 2.35 does not take it
-#      from the store), so the network is set up first: a cable, or the
-#      Wi-Fi network carried over from Windows. Without the internet it
-#      stops before anything is changed.
+#   4. sona-nixos-install, as Calamares does on the same disc: the newest
+#      Sona and the newest apps, or the disc's own when they can't be had.
+#      What the disc has comes from SONAWIN, the rest from the internet, so
+#      the network is set up first: a cable, or the Wi-Fi network carried
+#      over from Windows. Without the internet it stops before anything is
+#      changed.
 #   5. Tidying up: the Wi-Fi network from Windows is set up for Sona, the
 #      temporary startup entry and boot loader go, and the answers (which
 #      may hold a Wi-Fi password) are overwritten. SONAWIN itself is still
@@ -47,6 +46,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -75,6 +75,8 @@ BOOT_BYTES = 1024 ** 3          # Sona's boot partition next to Windows
 ESP_BYTES = 1024 ** 3           # a new EFI partition when Windows goes
 MIN_ROOT_BYTES = 30 * 1000 ** 3  # below this, the install can't fit
 CANCEL_SECONDS = 30
+STEP_SECONDS = 5                # how often the install is looked at
+QUIET_SECONDS = 60              # the longest time without a word
 STATE_VERSION = "26.11"
 
 # What the window and this service share.
@@ -125,9 +127,10 @@ def out(cmd, default=""):
 
 
 def last_lines(count=6):
+    """The newest lines that the tools wrote (not those for this program)."""
     try:
         with open(LOG, errors="replace") as log:
-            lines = [line.strip() for line in log if line.strip()]
+            lines = [line.strip() for line in log if line.strip() and not line.startswith("SONA-")]
     except OSError:
         return []
     return [line[:200] for line in lines[-count:]]
@@ -307,8 +310,9 @@ def check_answers(a):
         a["timezone"] = ""
     if not LOCALE_RE.match(a.get("locale") or ""):
         a["locale"] = "en_US.UTF-8"
+    # NixOS takes no colon in a full name, and no new line.
     full = a.get("full_name")
-    a["full_name"] = full if isinstance(full, str) else ""
+    a["full_name"] = " ".join(full.replace(":", " ").split()) if isinstance(full, str) else ""
     wifi = a.get("wifi")
     if wifi is not None and not (isinstance(wifi, dict) and isinstance(wifi.get("ssid"), str)
                                  and wifi.get("ssid")):
@@ -336,7 +340,7 @@ def describe(a, size_text=""):
                  "chose in Windows.")
     if a.get("timezone"):
         lines.append(f"Time zone: {a['timezone'].replace('_', ' ')}.")
-    lines.append("Sona is installed from this partition. Only a few small pieces come from "
+    lines.append("Sona is installed from this partition. What is newer by now comes from "
                  "the internet, so the computer must be online.")
     return lines
 
@@ -622,7 +626,7 @@ def config_text(a, boot, extras="", tidy=True):
   imports = [ ./hardware-configuration.nix ];
 
   # ===== Sona =====
-  # Sona itself comes from github:chasecichorz/Sona (see flake.nix), so
+  # Sona itself comes from github:sona-linux/Sona (see flake.nix), so
   # Update everything in Sona Manager brings new Sona features too.
 {extras}
 {boot}
@@ -712,7 +716,7 @@ def write_config(a, mnt, boot):
 # ---------- installing ----------
 
 def online():
-    """Whether the internet can be reached (it isn't needed)."""
+    """Whether the internet can be reached."""
     import socket
     try:
         socket.create_connection(("cache.nixos.org", 443), timeout=5).close()
@@ -782,50 +786,75 @@ def used_bytes(path):
 
 
 def install_command(mnt, is_online):
-    cmd = ["nixos-install", "--no-root-passwd", "--root", mnt,
+    # sona-nixos-install (installer/sona-nixos-install.py in Sona) is
+    # nixos-install with the newest Sona and the newest apps, or with the
+    # disc's when they can't be had, and with Nix's messages for programs it
+    # says how far it is. Older discs don't have it.
+    newest = shutil.which("sona-nixos-install")
+    cmd = [newest or "nixos-install", *(["--log-format", "internal-json"] if newest else []),
+           "--no-root-passwd", "--root", mnt,
            "--option", "build-dir", "/nix/var/nix/builds",
            "--option", "connect-timeout", "5"]
-    if not is_online:
-        # Everything is on this partition: only this system's own store
-        # (which nixos-install calls "auto") is asked for the parts.
-        # Otherwise Nix would ask the internet about each part first.
+    if not newest and not is_online:
+        # The disc's own Sona: only this system's store (which nixos-install
+        # calls "auto") is asked for the parts. Otherwise Nix would ask the
+        # internet about each part first. Never for the newest Sona: its
+        # parts are not on the disc, and when the internet is back a moment
+        # later, Nix would build all of them from their sources.
         cmd += ["--option", "substituters", "auto?trusted=1"]
     return cmd + ["--flake", mnt + "/etc/nixos#sona"]
 
 
 def install(mnt):
-    say("Installing Sona. This takes from ten minutes to half an hour. How far it is will "
-        "be said as it goes.")
+    say("Installing Sona. This takes from ten minutes to half an hour, longer on a slow "
+        "connection. How far it is will be said as it goes.")
     cmd = install_command(mnt, online())
     total = closure_bytes()
     base = used_bytes(mnt)
     told = 0
-    with open(LOG, "ab") as log:
+    done = None         # how far it is, from 0 to 1, when the installer says so
+    with open(LOG, "ab") as log, open(LOG, "rb") as written:
         log.write(("\n$ " + " ".join(cmd) + "\n").encode())
         log.flush()
+        written.seek(0, os.SEEK_END)
+        rest = b""
         proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
-        start = time.monotonic()
-        last = start
-        while proc.poll() is None:
+        start = last = time.monotonic()
+        while True:
+            # Asked before its last words are read, so that none is missed.
+            ended = proc.poll() is not None
+            *lines, rest = (rest + written.read()).split(b"\n")
+            for line in lines:
+                if line.startswith(b"SONA-SAY: "):
+                    say(line[10:].decode(errors="replace").strip())
+                    last = time.monotonic()
+                elif re.fullmatch(rb"SONA-DONE [01]\.\d+\s*", line):
+                    done = float(line[10:])
+                elif line.strip() == b"SONA-AGAIN":
+                    # The newest Sona could not be installed; now the
+                    # disc's is, from the beginning.
+                    done, told = 0.0, 0
+            if ended:
+                break
+            if done is None:
+                # An older disc: by what is on the new disk already.
+                percent = int(100 * (used_bytes(mnt) - base) / total) if total else 0
+            else:
+                percent = int(100 * done)
+            tenth = min(99, percent) // 10
+            now = time.monotonic()
+            if tenth > told:
+                told, last = tenth, now
+                say(f"Installing Sona, {tenth * 10} percent.")
+            elif now - last >= QUIET_SECONDS:
+                last = now
+                minutes = int(now - start) // 60
+                say(f"Still working. {minutes} {'minute' if minutes == 1 else 'minutes'} so far"
+                    + (f", {told * 10} percent done." if told else "."))
             try:
-                proc.wait(timeout=10)
+                proc.wait(timeout=STEP_SECONDS)
             except subprocess.TimeoutExpired:
                 pass
-            if proc.returncode is not None:
-                break
-            percent = 0
-            if total:
-                percent = min(99, int(100 * (used_bytes(mnt) - base) / total))
-            tenth = percent // 10
-            now = time.monotonic()
-            if tenth > told and tenth > 0:
-                told = tenth
-                last = now
-                say(f"Installing Sona, {tenth * 10} percent.")
-            elif now - last > 180:
-                last = now
-                mins = int((now - start) / 60)
-                say(f"Still installing. {mins} minutes so far.")
     return proc.returncode == 0
 
 
@@ -1006,10 +1035,9 @@ def keep_a_way_back(a, dev, espp):
          "-l", "\\" + LOADER_DIR.replace("/", "\\") + "\\BOOTX64.EFI"], check=False)
 
 
-def give_up(why):
+def give_up(why, lines):
     set_state("failed")
     say(why + " The installer has stopped.")
-    lines = last_lines()
     if lines:
         print("The last messages were:\n  " + "\n  ".join(lines), flush=True)
         with open(SAID, "a") as f:
@@ -1019,6 +1047,7 @@ def give_up(why):
 
 
 def failed(a, dev, why):
+    lines = last_lines()        # the reason, before the tools below write more
     run(["umount", "-R", "/mnt"], check=False)
     if a["mode"] == "alongside":
         try:
@@ -1037,7 +1066,7 @@ def failed(a, dev, why):
     else:
         why += (" Windows has already been erased. When the computer restarts, this "
                 "installer starts again and tries once more.")
-    give_up(why)
+    give_up(why, lines)
 
 
 def partuuid(node):

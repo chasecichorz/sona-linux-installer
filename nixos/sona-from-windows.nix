@@ -3,7 +3,7 @@
 # The Windows program (this repository's src folder) puts the files of
 # Sona's big install disc on a FAT32 partition labelled SONAWIN, writes the
 # answers to its questions there, and restarts into it once. This module,
-# imported by Sona's live disc (iso.nix in github:chasecichorz/Sona), puts
+# imported by Sona's live disc (iso.nix in github:sona-linux/Sona), puts
 # on the disc what the Windows program needs, and makes the disc install
 # Sona by itself when it was started that way.
 #
@@ -30,10 +30,11 @@
 #      plenty, where copying the store into memory would need 12 or more.
 #   2. Calamares does not open by itself. sona-from-windows (a system
 #      service, sona_fromwindows.py) installs Sona with the answers from
-#      Windows instead, from the disc's own store (a few small pieces
-#      still come from the internet, see sona_fromwindows.py), and
-#      says what it does. A small window (sona_fromwindows_window.py) shows
-#      the same sentences and takes Escape to stop.
+#      Windows instead: the newest one, as the installer on the disc does
+#      (what the disc has comes from its own store, the rest from the
+#      internet), and says what it does. A small window
+#      (sona_fromwindows_window.py) shows the same sentences and takes
+#      Escape to stop.
 #   3. "sona.wininst=1" on the kernel's command line, for anything that
 #      wants to know.
 #
@@ -259,6 +260,9 @@ in
             "--hardware" "${cfg.hardwareScript}"
           ]);
           Restart = "no";
+          # When the memory runs out and Linux ends Nix, this goes on: it
+          # says that the installation failed, and puts the disk back.
+          OOMPolicy = "continue";
         };
       };
     })
