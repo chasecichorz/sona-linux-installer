@@ -266,12 +266,12 @@ $s = Invoke-CimMethod -InputObject $v -MethodName GetConversionStatus
 
             Add("internet", pc.Online ? CheckState.Good : CheckState.Blocker, pc.Online
                 ? "The internet is reachable."
-                : "The internet can't be reached. Sona's install disc (about 8 GB) is downloaded first, and installing it needs the internet too, for what is newer by then, so connect, then check again.");
+                : "The internet can't be reached. Sona's install disc (about 5 GB) is downloaded first, and installing it needs the internet too, for what is newer by then, so connect, then check again.");
             if (pc.CFreeBytes >= 0 && !pc.ImageDownloaded)
                 Add("download", pc.CFreeBytes >= DiskPlan.ImageReserve + DiskPlan.GB ? CheckState.Good : CheckState.Blocker,
                     pc.CFreeBytes >= DiskPlan.ImageReserve + DiskPlan.GB
-                    ? $"Drive C has room for the download ({pc.CFreeBytes / DiskPlan.GB} GB free; the disc needs about 8, and is deleted again once it is on its own partition)."
-                    : $"Drive C has only {pc.CFreeBytes / DiskPlan.GB} GB free. Sona's install disc needs about 9 GB there while it is downloaded. Free some space (or empty the Recycle Bin) and check again.");
+                    ? $"Drive C has room for the download ({pc.CFreeBytes / DiskPlan.GB} GB free; the disc needs about 5, and is deleted again once it is on its own partition)."
+                    : $"Drive C has only {pc.CFreeBytes / DiskPlan.GB} GB free. Sona's install disc needs about 7 GB free there while it is downloaded. Free some space (or empty the Recycle Bin) and check again.");
 
             if (pc.BusType == "RAID")
                 Add("raid", CheckState.Warning, "Windows' disk is behind a RAID controller (Intel RST, often). Linux may not see the disk in that mode. " +

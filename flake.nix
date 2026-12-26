@@ -50,8 +50,12 @@
         '';
       };
 
-      # nix flake check: the tests of the parts that need no Windows.
+      # nix flake check: the tests of the parts that need no Windows. The
+      # program itself is built too: the tests leave src/Windows out, so they
+      # passed even with a merge conflict in it.
       checks.${system} = {
+      program = self.packages.${system}.default;
+
       tests = pkgs.stdenvNoCC.mkDerivation {
         name = "sona-linux-installer-tests";
         src = self;

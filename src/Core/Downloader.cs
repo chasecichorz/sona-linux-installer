@@ -30,8 +30,8 @@ namespace Sona.Installer
     }
 
     /// <summary>
-    /// Finds and downloads Sona's install disc (the big live disc, sona.iso,
-    /// about 9 GB), checks its SHA-256, and carries on where it left off
+    /// Finds and downloads Sona's install disc (the live disc, sona.iso,
+    /// about 5 GB), checks its SHA-256, and carries on where it left off
     /// after an interruption.
     ///
     /// The disc, sona.iso, comes from Sona's own server, sonalinux.com.

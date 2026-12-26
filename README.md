@@ -29,9 +29,9 @@ It is made for blind people first:
    - UEFI and a GPT disk. Old legacy-BIOS or MBR computers are refused,
      with an explanation (Sona can still be installed from a USB stick).
    - Free space: next to Windows, Sona needs at least 40 GB (60 or more is
-     better), on top of 15 GB Windows keeps free and 8 GB for the download
+     better), on top of 15 GB Windows keeps free and 6 GB for the download
      while it is on drive C. It asks Windows how far drive C can shrink
-     (`Get-PartitionSupportedSize`). The download needs about 9 GB free on
+     (`Get-PartitionSupportedSize`). The download needs about 7 GB free on
      drive C.
    - BitLocker or Device Encryption (`Win32_EncryptableVolume`). If it is
      on, BitLocker is paused for three restarts while installing. Next to
@@ -55,7 +55,7 @@ It is made for blind people first:
    (`netsh wlan export profile key=clear`, read and deleted at once).
    Time zone, keyboard layout and language are taken from Windows.
 4. **Downloads** Sona's install disc (`sona.iso`, the same file as for a
-   USB stick, about 9 GB) from sonalinux.com. The fingerprint (SHA-256,
+   USB stick, about 5 GB) from sonalinux.com. The fingerprint (SHA-256,
    the `sona.iso.sha256` file beside the disc) is read from there over
    HTTPS only. A download that doesn't match is thrown away, never
    used. An interrupted download carries on where it
@@ -67,7 +67,7 @@ It is made for blind people first:
    `%ProgramData%\SonaLinuxInstaller\state.json`:
    1. BitLocker paused (if on), Fast Startup off.
    2. Drive C shrunk with Windows' own `Resize-Partition`, if needed.
-   3. A 9 GB FAT32 partition, label `SONAWIN`, made straight after Sona's
+   3. A 6 GB FAT32 partition, label `SONAWIN`, made straight after Sona's
       space (`New-Partition`, `Format-Volume`). A disc that needs more gets
       more.
    4. The boot loader (systemd-boot, from Sona's image) copied to
@@ -113,8 +113,8 @@ After    [EFI][MSR][ C: Windows    ][ space for Sona ][SONAWIN][Recovery]
   Sona's flake takes as an input and its live disc (`iso.nix`) imports.
   The initrd finds the disc on the partition labelled SONAWIN instead of
   a DVD or USB stick.
-- **The store is bigger than a FAT32 file can be.** The disc's store
-  (`nix-store.squashfs`) is about 7 GB; FAT32 holds at most 4 GiB less
+- **The store can be bigger than a FAT32 file can be.** The disc's store
+  (`nix-store.squashfs`) can pass 4 GiB; FAT32 holds at most 4 GiB less
   one byte in a file, and the firmware can only read FAT. So the program
   writes it as parts of 2 GiB (`nix-store.squashfs.000`, `.001`, ...;
   `boot.json` on the disc says how), the last filled up to 4 KiB with
@@ -215,7 +215,7 @@ What Sona would need to start with Secure Boot on:
 
 Windows 10 or 11, 64-bit, with .NET Framework 4.8 (part of Windows 10 1903
 and later, and of Windows 11). A UEFI computer with a GPT disk, Secure Boot
-off, 4 GB of memory or more (8 is better), about 9 GB free on drive C,
+off, 4 GB of memory or more (8 is better), about 7 GB free on drive C,
 the internet for the download, and an administrator account.
 
 ## Building

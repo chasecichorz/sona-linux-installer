@@ -26,7 +26,7 @@ namespace Sona.Installer
     /// Next to Windows:
     ///   before  [EFI][MSR][ C: Windows                      ][Recovery]
     ///   after   [EFI][MSR][ C: Windows    ][ Sona ][SONAWIN][Recovery]
-    /// SONAWIN (Sona's install disc, about 9 GB) sits straight after Sona's
+    /// SONAWIN (Sona's install disc, about 5 GB) sits straight after Sona's
     /// space, so that once Sona is installed it can grow into it.
     ///
     /// Replacing Windows:
@@ -39,16 +39,16 @@ namespace Sona.Installer
         public const long GiB = 1024L * MiB;
         public const long GB = 1000L * 1000 * 1000;
         /// <summary>
-        /// The size of SONAWIN: the big install disc's files (about 9 GB)
+        /// The size of SONAWIN: the install disc's files (about 5 GB)
         /// and room to spare. A disc that needs more gets more (BytesFor).
         /// </summary>
-        public const long InstallerBytes = 9 * GiB;
+        public const long InstallerBytes = 6 * GiB;
         /// <summary>
         /// The downloaded disc sits on drive C until it is copied onto
         /// SONAWIN (and is deleted then), so drive C must keep room for it
         /// while it shrinks.
         /// </summary>
-        public const long ImageReserve = 10 * GB;
+        public const long ImageReserve = 6 * GB;
 
         /// <summary>An XBOOTLDR partition this big or bigger is SONAWIN (Sona's own boot partition is 1 GiB).</summary>
         public const long LeftoverMinBytes = 2 * GiB;
